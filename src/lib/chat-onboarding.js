@@ -1,4 +1,4 @@
-/** Interactive assistant steps — guest taps options (not free-text only). */
+import { listTemplateCategories } from "./templates";
 
 export const BOT_STEPS = {
   NONE: "none",
@@ -19,21 +19,13 @@ export function getOnboardingPrompt(step) {
         title: "What type of business is this?",
         hint: "Pick the closest match — you can change details later.",
         input: "choices",
-        options: [
-          { value: "bakery", label: "Bakery / cafe" },
-          { value: "clinic", label: "Clinic / salon" },
-          { value: "restaurant", label: "Restaurant" },
-          { value: "shop", label: "Shop / store" },
-          { value: "services", label: "Professional services" },
-          { value: "portfolio", label: "Portfolio / freelancer" },
-          { value: "realestate", label: "Real estate" },
-          { value: "coaching", label: "Coaching / courses" },
-          { value: "events", label: "Events / venues" },
-          { value: "nonprofit", label: "Nonprofit / cause" },
-          { value: "company", label: "Company / landing" },
-          { value: "perfume", label: "Perfume / fragrance" },
-          { value: "other", label: "Other" },
-        ],
+        options: listTemplateCategories().flatMap((category) =>
+          category.templates.map((template) => ({
+            value: template.id,
+            label: template.label,
+            group: category.label,
+          })),
+        ),
       };
     case BOT_STEPS.LAYOUT:
       // Kept for in-progress chats; new chats skip this and default to one-page.

@@ -5,7 +5,7 @@ import SiteContactForm from "./SiteContactForm";
 import DineOsSection from "./DineOsSection";
 import { bookMeetingLabel, getBookMeetingHref } from "@/lib/booking";
 import { DEFAULT_SITE_CONTACT_EMAIL } from "@/lib/site-defaults";
-import { textStyle } from "./template-helpers";
+import { textStyle, onPrimaryText } from "./template-helpers";
 
 export function ContactSection({
   page,
@@ -70,11 +70,11 @@ export function ContactSection({
               <a
                 href={`mailto:${email}`}
                 className={`font-semibold underline underline-offset-4 ${editable()}`}
-                style={light ? { color: theme.primary } : undefined}
+                style={textStyle(content, `${base}.email`, light ? theme.primary : "#ffffff")}
                 onClick={(e) => {
                   if (editMode) {
                     e.preventDefault();
-                    handle(`${base}.email`, "Contact email", "text", light ? theme.text : "#ffffff");
+                    handle(`${base}.email`, "Contact email", "text", light ? theme.primary : "#ffffff");
                   }
                 }}
               >
@@ -84,6 +84,7 @@ export function ContactSection({
             {(page.address || editMode) && (
               <p
                 className={editable()}
+                style={textStyle(content, `${base}.address`, light ? theme.text : "#ffffff")}
                 onClick={() =>
                   handle(`${base}.address`, "Address", "text", light ? theme.text : "#ffffff")
                 }
@@ -94,6 +95,7 @@ export function ContactSection({
             {(page.hours || editMode) && (
               <p
                 className={editable()}
+                style={textStyle(content, `${base}.hours`, light ? theme.text : "#ffffff")}
                 onClick={() =>
                   handle(`${base}.hours`, "Hours", "text", light ? theme.text : "#ffffff")
                 }
@@ -107,8 +109,8 @@ export function ContactSection({
               href={calendlyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex rounded-full px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110"
-              style={{ background: theme.primary }}
+              className="inline-flex rounded-full px-6 py-3 text-sm font-semibold transition hover:brightness-110"
+              style={{ background: theme.primary, color: onPrimaryText(theme.primary) }}
             >
               {bookMeetingLabel}
             </a>
@@ -130,6 +132,7 @@ export function ContactSection({
               siteName={brandName}
               siteSlug={siteSlug}
               toEmail={email}
+              light={light}
             />
           ) : null}
           {editMode && (
@@ -140,7 +143,7 @@ export function ContactSection({
                   light ? "border-black/20" : "border-white/40 text-white"
                 }`}
                 onClick={() =>
-                  handle(`${base}.email`, "Contact email", "text", light ? theme.text : "#ffffff")
+                  handle(`${base}.email`, "Contact email", "text", light ? theme.primary : "#ffffff")
                 }
               >
                 Edit contact email

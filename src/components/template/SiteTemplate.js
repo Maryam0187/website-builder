@@ -17,6 +17,17 @@ import {
   LaunchLayout,
   AtelierLayout,
 } from "./layouts/NicheLayouts";
+import {
+  FreshLayout,
+  PitchLayout,
+  PipeLayout,
+  CounselLayout,
+  ClimateLayout,
+  GarageLayout,
+  BuildLayout,
+  StudioLayout,
+} from "./layouts/TradeLayouts";
+import { VERTICAL_LAYOUTS } from "./layouts/VerticalLayouts";
 import { getLayoutStyle } from "@/lib/templates";
 
 const LAYOUT_COMPONENTS = {
@@ -33,6 +44,15 @@ const LAYOUT_COMPONENTS = {
   cause: CauseLayout,
   launch: LaunchLayout,
   atelier: AtelierLayout,
+  fresh: FreshLayout,
+  pitch: PitchLayout,
+  pipe: PipeLayout,
+  counsel: CounselLayout,
+  climate: ClimateLayout,
+  garage: GarageLayout,
+  build: BuildLayout,
+  studio: StudioLayout,
+  ...VERTICAL_LAYOUTS,
 };
 
 /** Picks a distinct single-page layout from the site’s template. */
