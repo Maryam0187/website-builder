@@ -5,7 +5,7 @@ import SiteContactForm from "./SiteContactForm";
 import DineOsSection from "./DineOsSection";
 import { bookMeetingLabel, getBookMeetingHref } from "@/lib/booking";
 import { DEFAULT_SITE_CONTACT_EMAIL } from "@/lib/site-defaults";
-import { textStyle } from "./template-helpers";
+import { textStyle, onPrimaryText } from "./template-helpers";
 
 export function ContactSection({
   page,
@@ -109,8 +109,8 @@ export function ContactSection({
               href={calendlyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex rounded-full px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110"
-              style={{ background: theme.primary }}
+              className="inline-flex rounded-full px-6 py-3 text-sm font-semibold transition hover:brightness-110"
+              style={{ background: theme.primary, color: onPrimaryText(theme.primary) }}
             >
               {bookMeetingLabel}
             </a>
@@ -132,6 +132,7 @@ export function ContactSection({
               siteName={brandName}
               siteSlug={siteSlug}
               toEmail={email}
+              light={light}
             />
           ) : null}
           {editMode && (

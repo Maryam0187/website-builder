@@ -36,6 +36,7 @@ export default function EditPageClient() {
   const [status, setStatus] = useState("");
   const [pageId, setPageId] = useState("home");
   const [templates, setTemplates] = useState(() => listTemplates());
+  const [categoryFilter, setCategoryFilter] = useState(null);
   const [templateBusy, setTemplateBusy] = useState(false);
   const [pendingTemplateId, setPendingTemplateId] = useState(null);
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -372,23 +373,14 @@ export default function EditPageClient() {
                 </select>
               </label>
             ) : null}
-            <label className="flex items-center gap-2 text-xs text-zinc-600">
-              <span className="font-semibold tracking-wide uppercase">Template</span>
-              <select
-                disabled={templateBusy}
-                className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 outline-none ring-cyan-400/30 focus:ring-2 disabled:opacity-60"
-                value={site.content?.template || "other"}
-                onChange={(e) => requestTemplateChange(e.target.value)}
-              >
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id} disabled={Boolean(t.locked)}>
-                  {t.label}
-                  {t.locked ? " · Locked" : ""}
-                  {t.dineOs ? " (DineOS)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <TemplateFilters
+              templates={templates}
+              currentId={site.content?.template || "other"}
+              categoryFilter={categoryFilter}
+              onCategoryFilter={setCategoryFilter}
+              disabled={templateBusy}
+              onTemplate={requestTemplateChange}
+            />
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Link
@@ -534,5 +526,72 @@ function AccountMenu({ email, onLogout }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function TemplateFilters({
+  templates,
+  currentId,
+  categoryFilter,
+  onCategoryFilter,
+  disabled,
+  onTemplate,
+}) {
+  const categories = [];
+  for (const template of templates) {
+    const id = template.category || "general";
+    if (!categories.some((category) => category.id === id)) {
+      categories.push({ id, label: template.categoryLabel || "General" });
+    }
+  }
+  const current = templates.find((template) => template.id === currentId);
+  const selectedCategory = categoryFilter ?? current?.category ?? "all";
+  const visible =
+    selectedCategory === "all"
+      ? templates
+      : templates.filter((template) => (template.category || "general") === selectedCategory);
+  const value = visible.some((template) => template.id === currentId) ? currentId : "";
+  const selectClass =
+    "rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 outline-none ring-cyan-400/30 focus:ring-2 disabled:opacity-60";
+
+  return (
+    <>
+      <label className="flex items-center gap-2 text-xs text-zinc-600">
+        <span className="font-semibold tracking-wide uppercase">Category</span>
+        <select
+          disabled={disabled}
+          className={selectClass}
+          value={selectedCategory}
+          onChange={(event) => onCategoryFilter(event.target.value)}
+        >
+          <option value="all">All categories</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-xs text-zinc-600">
+        <span className="font-semibold tracking-wide uppercase">Template</span>
+        <select
+          disabled={disabled}
+          className={selectClass}
+          value={value}
+          onChange={(event) => {
+            if (event.target.value) onTemplate(event.target.value);
+          }}
+        >
+          {value === "" ? <option value="">Choose a template</option> : null}
+          {visible.map((template) => (
+            <option key={template.id} value={template.id} disabled={Boolean(template.locked)}>
+              {template.label}
+              {template.locked ? " · Locked" : ""}
+              {template.dineOs ? " (DineOS)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+    </>
   );
 }

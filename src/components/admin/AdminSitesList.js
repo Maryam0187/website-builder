@@ -147,11 +147,21 @@ export default function AdminSitesList({ initialSites = [], limit = 8 }) {
                         value={templateId}
                         onChange={(e) => handleTemplateChange(site, e.target.value)}
                       >
-                        {templates.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
-                            {t.dineOs ? " (DineOS)" : ""}
-                          </option>
+                        {templates.reduce((groups, template) => {
+                          const label = template.categoryLabel || "General";
+                          const last = groups[groups.length - 1];
+                          if (!last || last.label !== label) groups.push({ label, items: [template] });
+                          else last.items.push(template);
+                          return groups;
+                        }, []).map((group) => (
+                          <optgroup key={group.label} label={group.label}>
+                            {group.items.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.label}
+                                {t.dineOs ? " (DineOS)" : ""}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
                       </select>
                     </label>

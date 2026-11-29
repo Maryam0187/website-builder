@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { bookMeetingLabel, getBookMeetingHref } from "@/lib/booking";
+import { onPrimaryText } from "./template-helpers";
 
 const DEFAULT_EMAIL = "info@technonaire.com";
 
@@ -10,6 +11,7 @@ export default function SiteContactForm({
   siteName = "",
   siteSlug = "",
   toEmail = DEFAULT_EMAIL,
+  light = false,
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -58,8 +60,14 @@ export default function SiteContactForm({
     }
   }
 
-  const inputClass =
-    "w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-white/45 focus:bg-white/15";
+  const inputClass = light
+    ? "w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none transition focus:border-zinc-500"
+    : "w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-white/45 focus:bg-white/15";
+  const quietText = light ? "text-zinc-800" : "text-white/85";
+  const linkClass = light
+    ? "text-sm font-semibold text-zinc-900 underline underline-offset-4"
+    : "text-sm font-semibold text-white/90 underline underline-offset-4";
+  const buttonLabel = onPrimaryText(theme.primary || "#14532d");
 
   return (
     <form onSubmit={handleSubmit} className="mt-8 max-w-xl space-y-3">
@@ -94,12 +102,12 @@ export default function SiteContactForm({
         className={`${inputClass} resize-y`}
         disabled={busy}
       />
-      <label className="flex cursor-pointer items-center gap-2 text-sm text-white/85">
+      <label className={`flex cursor-pointer items-center gap-2 text-sm ${quietText}`}>
         <input
           type="checkbox"
           checked={bookMeeting}
           onChange={(e) => setBookMeeting(e.target.checked)}
-          className="h-4 w-4 rounded border-white/30"
+          className={`h-4 w-4 rounded ${light ? "border-zinc-400" : "border-white/30"}`}
           disabled={busy}
         />
         {bookMeetingLabel} (Calendly)
@@ -108,8 +116,8 @@ export default function SiteContactForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-full px-6 py-3 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
-          style={{ background: theme.primary || "#14532d" }}
+          className="rounded-full px-6 py-3 text-sm font-semibold transition hover:brightness-110 disabled:opacity-60"
+          style={{ background: theme.primary || "#14532d", color: buttonLabel }}
         >
           {busy ? "Sending…" : bookMeeting ? "Send & open Calendly" : "Send message"}
         </button>
@@ -117,18 +125,15 @@ export default function SiteContactForm({
           href={calendlyUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-sm font-semibold text-white/90 underline underline-offset-4"
+          className={linkClass}
         >
           Or {bookMeetingLabel.toLowerCase()}
         </a>
-        <a
-          href={`mailto:${toEmail || DEFAULT_EMAIL}`}
-          className="text-sm font-semibold text-white/90 underline underline-offset-4"
-        >
+        <a href={`mailto:${toEmail || DEFAULT_EMAIL}`} className={linkClass}>
           {toEmail || DEFAULT_EMAIL}
         </a>
       </div>
-      {status ? <p className="text-sm text-white/85">{status}</p> : null}
+      {status ? <p className={`text-sm ${quietText}`}>{status}</p> : null}
     </form>
   );
 }

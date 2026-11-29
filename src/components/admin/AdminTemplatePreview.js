@@ -20,6 +20,14 @@ const SAMPLE_NAMES = {
   nonprofit: "Open Hands Project",
   company: "Pulse Labs",
   perfume: "Maison Lumière",
+  cleaning: "Bright Home Cleaning",
+  roofing: "Summit Roofing",
+  plumber: "Clearline Plumbing",
+  law: "Hart & Cole Law",
+  hvac: "Northwind HVAC",
+  auto: "Main Street Auto",
+  construction: "Bedrock Builders",
+  webstudio: "Lumen Web Studio",
   other: "Neighborhood Co.",
 };
 
@@ -44,7 +52,7 @@ export default async function AdminTemplatePreview({
 
   const meta = getTemplate(id);
   const content = createDefaultSiteContent({
-    brandName: SAMPLE_NAMES[id] || meta.label,
+    brandName: SAMPLE_NAMES[id] || meta.sampleName || meta.label,
     template: id,
     layout: "one-page",
   });

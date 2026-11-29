@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export default function ChatOnboarding({ prompt, token, onAnswered, busy }) {
   const [phone, setPhone] = useState("");
@@ -63,20 +63,29 @@ export default function ChatOnboarding({ prompt, token, onAnswered, busy }) {
       )}
 
       <div className="mt-4 grid gap-2">
-        {prompt.options?.map((opt) => (
-          <button
-            key={opt.value}
-            type="button"
-            disabled={submitting}
-            onClick={() => submit({ value: opt.value })}
-            className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left transition hover:border-cyan-400 hover:bg-cyan-50/50 disabled:opacity-50"
-          >
-            <span className="block text-sm font-semibold text-zinc-900">{opt.label}</span>
-            {opt.description && (
-              <span className="mt-1 block text-xs leading-5 text-zinc-500">{opt.description}</span>
-            )}
-          </button>
-        ))}
+        {prompt.options?.map((opt, index) => {
+          const showGroup = opt.group && opt.group !== prompt.options[index - 1]?.group;
+          return (
+            <Fragment key={opt.value}>
+              {showGroup ? (
+                <p className="mt-3 text-[11px] font-semibold tracking-[0.14em] text-cyan-800 uppercase first:mt-0">
+                  {opt.group}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => submit({ value: opt.value })}
+                className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-left transition hover:border-cyan-400 hover:bg-cyan-50/50 disabled:opacity-50"
+              >
+                <span className="block text-sm font-semibold text-zinc-900">{opt.label}</span>
+                {opt.description && (
+                  <span className="mt-1 block text-xs leading-5 text-zinc-500">{opt.description}</span>
+                )}
+              </button>
+            </Fragment>
+          );
+        })}
       </div>
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
