@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { nanoid } from "nanoid";
+import { detectImageType, imageUploadError } from "@/lib/image-rules";
 
 export async function POST(request) {
   const form = await request.formData();
@@ -11,24 +12,28 @@ export async function POST(request) {
     return NextResponse.json({ error: "No files uploaded" }, { status: 400 });
   }
 
+  const selected = files.filter((file) => typeof file !== "string");
+  if (selected.length > 8) {
+    return NextResponse.json({ error: "Attach up to 8 images" }, { status: 400 });
+  }
+
+  const accepted = [];
+  for (const file of selected) {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const rejected = imageUploadError(buffer);
+    if (rejected) {
+      return NextResponse.json({ error: rejected }, { status: 400 });
+    }
+    accepted.push({ buffer, kind: detectImageType(buffer) });
+  }
+
   const uploadDir = path.join(process.cwd(), "public", "uploads");
   await fs.mkdir(uploadDir, { recursive: true });
 
   const urls = [];
-  for (const file of files.slice(0, 8)) {
-    if (typeof file === "string") continue;
-    const type = file.type || "";
-    if (!type.startsWith("image/")) {
-      return NextResponse.json({ error: "Only images are allowed" }, { status: 400 });
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      return NextResponse.json({ error: "Each image must be under 5MB" }, { status: 400 });
-    }
-
-    const ext = type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
-    const filename = `${nanoid(12)}.${ext}`;
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(path.join(uploadDir, filename), buffer);
+  for (const item of accepted) {
+    const filename = `${nanoid(12)}.${item.kind.ext}`;
+    await fs.writeFile(path.join(uploadDir, filename), item.buffer);
     urls.push(`/uploads/${filename}`);
   }
 

@@ -464,7 +464,13 @@ export default function EditPageClient() {
         onPageChange={changePage}
       />
 
-      <EditPanel draft={draft} onClose={() => setDraft(null)} onSave={saveField} />
+      <EditPanel
+        key={draft?.path || "closed"}
+        draft={draft}
+        siteId={site.id}
+        onClose={() => setDraft(null)}
+        onSave={saveField}
+      />
     </div>
   );
 }
