@@ -36,7 +36,7 @@ function ActivationRequestForm() {
           </div>
           
           <button
-            onClick={() => router.push("/profile")}
+            onClick={() => router.push("/settings/account")}
             className="w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 font-semibold transition hover:from-cyan-400 hover:to-blue-500"
           >
             Return to Profile

@@ -97,7 +97,7 @@ export default function MessagesPage() {
             <Link href="/login?next=/messages" className="text-cyan-200 underline">
               Sign in
             </Link>
-            <Link href="/profile#plan" className="text-cyan-200 underline">
+            <Link href="/settings/plan" className="text-cyan-200 underline">
               Back to plan
             </Link>
             <Link href="/" className="text-cyan-200 underline">
@@ -126,7 +126,7 @@ export default function MessagesPage() {
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
           <div>
             <BrandLogo
-              href={isOwner ? "/profile#plan" : "/"}
+              href={isOwner ? "/settings/plan" : "/"}
               subtitle={isOwner ? "Support chat" : "Guest chat"}
               compact
             />
@@ -150,7 +150,7 @@ export default function MessagesPage() {
           <div className="flex flex-wrap gap-2">
             {isOwner ? (
               <Link
-                href="/profile#plan"
+                href="/settings/plan"
                 className="rounded-full border border-white/20 px-4 py-2 text-sm hover:bg-white/5"
               >
                 Back to plan

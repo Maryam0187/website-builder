@@ -10,7 +10,7 @@ export default async function CustomerTemplatePagePreview({ params }) {
       pageParam={page}
       roles={["owner", "admin"]}
       pathPrefix="/templates"
-      backHref="/profile#templates"
+      backHref="/settings/templates"
       backLabel="← Templates"
     />
   );

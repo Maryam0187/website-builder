@@ -384,11 +384,7 @@ export default function EditPageClient() {
               <IconAction
                 label="Upgrade"
                 showTip
-                href="/profile#plan"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.location.assign("/profile#plan");
-                }}
+                href="/settings/plan"
                 className="bg-cyan-400 text-cyan-950 hover:bg-cyan-300"
               >
                 <UpgradeIcon />
@@ -398,7 +394,7 @@ export default function EditPageClient() {
               email={user?.email}
               onLogout={logout}
               extraLinks={
-                hasVersionHistory ? [{ href: "/profile#websites", label: "Versions" }] : []
+                hasVersionHistory ? [{ href: "/settings/website", label: "Versions" }] : []
               }
             />
           </div>
@@ -487,7 +483,7 @@ function AccountMenu({ email, onLogout, extraLinks = [] }) {
         <div className="absolute right-0 z-[90] mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0b1222] py-1 shadow-xl">
           {email ? <p className="truncate border-b border-white/10 px-3 py-2 text-xs text-blue-100/80">{email}</p> : null}
           <Link
-            href="/profile"
+            href="/settings/account"
             onClick={() => setOpen(false)}
             className="block cursor-pointer px-3 py-2 text-sm text-white hover:bg-white/10"
           >

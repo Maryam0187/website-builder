@@ -34,7 +34,7 @@ function PaymentElementForm({ onSuccess, onCancel, onError, busy: externalBusy }
         elements,
         redirect: "if_required",
         confirmParams: {
-          return_url: `${window.location.origin}/profile`,
+          return_url: `${window.location.origin}/settings/billing`,
         },
       });
 

@@ -230,7 +230,7 @@ function CheckoutContent() {
             <p className="text-rose-200">{error}</p>
           </div>
           <button
-            onClick={() => router.push("/profile#plan")}
+            onClick={() => router.push("/settings/plan")}
             className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-6 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/25"
           >
             Return to Profile
@@ -249,7 +249,7 @@ function CheckoutContent() {
             {planDetails?.name} is covered{charge.discount?.name ? ` by ${charge.discount.name}` : ""}.
           </p>
           <button
-            onClick={() => router.push("/profile#plan")}
+            onClick={() => router.push("/settings/plan")}
             className="rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-semibold"
           >
             Back to your plan
@@ -477,7 +477,7 @@ function CheckoutContent() {
 
         <div className="mt-8 text-center">
           <button
-            onClick={() => router.push("/profile#plan")}
+            onClick={() => router.push("/settings/plan")}
             className="text-sm text-blue-200/70 hover:text-white transition"
           >
             ← Back to Plans
@@ -505,7 +505,7 @@ export default function CheckoutPage() {
             </p>
           </div>
           <a
-            href="/profile#plan"
+            href="/settings/plan"
             className="inline-block rounded-full border border-cyan-400/40 bg-cyan-500/15 px-6 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/25"
           >
             Return to Profile

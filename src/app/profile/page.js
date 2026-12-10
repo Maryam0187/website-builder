@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { hashFromSettingsSection, settingsPath } from "@/lib/settings-paths";
 import BrandLogo from "@/components/BrandLogo";
 import PackageFlow from "@/components/billing/PackageFlow";
 import AdminTemplatesGallery from "@/components/admin/AdminTemplatesGallery";
@@ -39,20 +40,14 @@ function profileSectionFromReturn(value, fallback = "#plan") {
   return normalizeSettingsHash(fallback);
 }
 
-function replaceProfileLocation(hash, { keepSearch = false } = {}) {
-  const next = normalizeSettingsHash(hash);
-  const qs = keepSearch ? window.location.search || "" : "";
-  window.history.replaceState(null, "", `/profile${qs}${next}`);
-  return next;
-}
-
 const inputClass =
   "w-full rounded-lg border border-white/15 bg-[#040b1a] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30";
 
 const panelClass = "rounded-2xl border border-white/10 bg-[#07122a]/70 p-6 md:p-8";
 
-export default function ProfilePage() {
+export default function ProfilePage({ section } = {}) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState(null);
   const [site, setSite] = useState(null);
   const [sites, setSites] = useState([]);
@@ -63,7 +58,7 @@ export default function ProfilePage() {
   const [billingBusy, setBillingBusy] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(null);
   const [newSitePlanId, setNewSitePlanId] = useState(null);
-  const [activeHash, setActiveHash] = useState("#account");
+  const [activeHash, setActiveHash] = useState(() => hashFromSettingsSection(section));
   const [siteNames, setSiteNames] = useState({});
   const [siteNameBusy, setSiteNameBusy] = useState({});
   const [siteNameStatus, setSiteNameStatus] = useState({});
@@ -95,6 +90,16 @@ export default function ProfilePage() {
   const [showSiteSwitcherGuide, setShowSiteSwitcherGuide] = useState(false);
 
   useEffect(() => {
+    if (!section) {
+      const params = new URLSearchParams(window.location.search);
+      const from = params.get("from");
+      const hash = window.location.hash;
+      const path = settingsPath(hash && hash !== "#" ? hash : `#${from || "account"}`);
+      const qs = params.toString();
+      router.replace(qs ? `${path}?${qs}` : path);
+      return;
+    }
+
     const params = new URLSearchParams(window.location.search);
     const checkout = params.get("checkout");
     const sessionId = params.get("session_id");
@@ -148,7 +153,9 @@ export default function ProfilePage() {
 
       if (checkout === "cancel") {
         setBillingMsg("Checkout canceled — no charge was made.");
-        setActiveHash(replaceProfileLocation(profileSectionFromReturn(fromParam, "#plan")));
+        const next = profileSectionFromReturn(fromParam, "#plan");
+        setActiveHash(next);
+        router.replace(settingsPath(next));
         return;
       }
 
@@ -187,35 +194,33 @@ export default function ProfilePage() {
                 invoiceUrl: invoiceUrlWithPlan,
               });
             }
-            window.history.replaceState(null, "", "/profile");
+            router.replace(settingsPath(syncData.promptCreateSite ? "#plan" : "#billing"));
           } else {
             setBillingMsg(syncData.error || "Payment received — refreshing…");
-            setActiveHash(replaceProfileLocation(profileSectionFromReturn(fromParam, "#plan")));
+            const next = profileSectionFromReturn(fromParam, "#plan");
+            setActiveHash(next);
+            router.replace(settingsPath(next));
           }
         } catch {
           setBillingMsg("Payment may have succeeded — refresh if status looks wrong.");
-          setActiveHash(replaceProfileLocation(profileSectionFromReturn(fromParam, "#plan")));
+          const next = profileSectionFromReturn(fromParam, "#plan");
+          setActiveHash(next);
+          router.replace(settingsPath(next));
         } finally {
           setBillingBusy(false);
         }
       }
     })();
-  }, [router]);
+  }, [router, section]);
 
   useEffect(() => {
-    function syncHash() {
-      const raw = window.location.hash;
-      const next = normalizeSettingsHash(raw);
-      setActiveHash(next);
-      // Keep ?checkout=&from= query intact; also rewrite doubled hashes (#billing#billing).
-      if (raw !== next) {
-        replaceProfileLocation(next, { keepSearch: true });
-      }
+    if (!section) return;
+    setActiveHash(hashFromSettingsSection(section));
+    const canonical = settingsPath(section);
+    if (pathname !== canonical) {
+      router.replace(`${canonical}${window.location.search || ""}`);
     }
-    syncHash();
-    window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
-  }, []);
+  }, [section, pathname, router]);
 
   useEffect(() => {
     if (activeHash !== "#websites" || !sites.length) return;
@@ -845,6 +850,14 @@ export default function ProfilePage() {
     router.push("/login");
   }
 
+  if (!section) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#070b16] text-sm text-blue-100">
+        Opening settings…
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#040b1a] text-blue-100">
@@ -928,7 +941,13 @@ export default function ProfilePage() {
             return (
               <a
                 key={item.href}
-                href={item.href}
+                href={settingsPath(item.href)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  const next = normalizeSettingsHash(item.href);
+                  setActiveHash(next);
+                  router.push(settingsPath(next));
+                }}
                 className={`relative whitespace-nowrap rounded-md px-3 py-2 text-sm transition ${
                   active
                     ? "bg-white/10 text-white before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-cyan-400"
@@ -1258,7 +1277,12 @@ export default function ProfilePage() {
                               Subscribe to Starter to publish on a random Technonaire address.
                             </p>
                             <a
-                              href="#plan"
+                              href="/settings/plan"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                setActiveHash("#plan");
+                                router.push(settingsPath("#plan"));
+                              }}
                               className="mt-2 inline-flex rounded-full border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 text-xs font-semibold text-cyan-100 hover:bg-cyan-500/25"
                             >
                               Upgrade to Starter
@@ -1733,7 +1757,8 @@ export default function ProfilePage() {
             ? undefined
             : () => {
                 setPaymentSuccess(null);
-                setActiveHash(replaceProfileLocation("#plan"));
+                setActiveHash("#plan");
+                router.push(settingsPath("#plan"));
               }
         }
         onViewInvoice={(url) => {
@@ -1743,7 +1768,8 @@ export default function ProfilePage() {
         onContinue={() => {
           const next = profileSectionFromReturn(paymentSuccess?.nextHash, "#billing");
           setPaymentSuccess(null);
-          setActiveHash(replaceProfileLocation(next));
+          setActiveHash(next);
+          router.push(settingsPath(next));
         }}
       />
 

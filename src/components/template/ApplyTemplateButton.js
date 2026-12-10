@@ -97,7 +97,7 @@ export default function ApplyTemplateButton({ templateId, templateLabel }) {
             {!sites.length ? (
               <p className="mt-4 text-sm text-blue-100">
                 Create a website first, then apply this template.{" "}
-                <Link href="/profile#websites" className="font-semibold text-cyan-200 underline-offset-2 hover:underline">
+                <Link href="/settings/website" className="font-semibold text-cyan-200 underline-offset-2 hover:underline">
                   Go to Websites
                 </Link>
               </p>
