@@ -10,7 +10,7 @@ export default function AdminPricingRedirect() {
   }, [router]);
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#070b16] text-blue-100">
-      Opening region pricing…
+      Opening packages…
     </div>
   );
 }

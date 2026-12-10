@@ -23,7 +23,9 @@ export async function quotePlanCharge({
   if (original == null && fallbackCents != null) {
     original = interval === "yearly" ? Number(fallbackCents) * 10 : Number(fallbackCents);
   }
-  const currency = String(row?.currency || "usd").toLowerCase();
+  const currency = String(region || "usa").toLowerCase() === "usa"
+    ? "usd"
+    : String(row?.currency || "usd").toLowerCase();
   const quote = await quoteBestDiscount({
     planId,
     billingInterval: interval,

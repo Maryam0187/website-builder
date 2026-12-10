@@ -12,7 +12,7 @@ import AdminTemplatesGallery from "@/components/admin/AdminTemplatesGallery";
 const panelClass = "rounded-2xl border border-white/10 bg-[#07122a]/70 p-6 md:p-8";
 
 const NAV = [
-  { href: "#pricing", label: "Region pricing" },
+  { href: "#pricing", label: "Packages" },
   { href: "#2fa", label: "2FA" },
   { href: "#discounts", label: "Discounts" },
   { href: "#templates", label: "Templates" },

@@ -47,10 +47,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "planId required" }, { status: 400 });
     }
 
-    const userRegion = user.region || "usa";
-    
-    // Get base pricing
-    const pricing = await getRegionPricingAsync(userRegion, planId, billingInterval);
+    const pricing = await getRegionPricingAsync("usa", planId, billingInterval);
     
     if (!pricing.firstSite) {
       return NextResponse.json({ error: "Plan not available" }, { status: 400 });

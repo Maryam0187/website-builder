@@ -90,9 +90,7 @@ export default function AdminUserSupport({ initialDetail }) {
             {user.name || user.email}
           </h1>
           <p className="mt-2 text-sm text-blue-100">
-            {user.email} · {user.planId || "free"} · {user.subscriptionStatus || "none"} ·{" "}
-            {user.region || "usa"}
-            {user.regionLocked ? " · region locked" : ""}
+            {user.email} · {user.planId || "free"} · {user.subscriptionStatus || "none"}
             {user.totpEnabled ? " · authenticator on" : ""}
           </p>
           <p className="mt-1 text-sm text-blue-200/80">
@@ -184,7 +182,7 @@ export default function AdminUserSupport({ initialDetail }) {
             <div>
               <h2 className="font-semibold">Sign-in and plan limits</h2>
               <p className="mt-1 text-sm text-blue-100">
-                Turn off an authenticator they cannot access, unlock a wrong region, or raise the website limit.
+                Turn off an authenticator they cannot access, or raise the website limit.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -198,14 +196,6 @@ export default function AdminUserSupport({ initialDetail }) {
                 className="rounded-full border border-white/15 px-4 py-2 text-sm hover:bg-white/5 disabled:opacity-50"
               >
                 {user.totpEnabled ? "Turn off authenticator" : "Authenticator is off"}
-              </button>
-              <button
-                type="button"
-                disabled={busy || !user.regionLocked}
-                onClick={() => run("unlock-region")}
-                className="rounded-full border border-white/15 px-4 py-2 text-sm hover:bg-white/5 disabled:opacity-50"
-              >
-                {user.regionLocked ? "Unlock region" : "Region is unlocked"}
               </button>
             </div>
             <form

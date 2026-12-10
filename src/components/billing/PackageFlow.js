@@ -5,10 +5,7 @@ import Link from "next/link";
 import PlanChangeDialog from "@/components/billing/PlanChangeDialog";
 import AddPaymentMethodDialog from "@/components/billing/AddPaymentMethodDialog";
 import ProContactDialog from "@/components/billing/ProContactDialog";
-import RegionSelector from "@/components/RegionSelector";
-import { ALL_REGIONS } from "@/lib/region-detection";
 import {
-  formatPkr,
   formatRegionAmount,
   offerFits,
   offerPhrase,
@@ -17,8 +14,9 @@ import {
   withRegionPricing,
 } from "@/lib/plan-price-label";
 
-function formatMoney(cents, regionId = "usa") {
-  if (regionId === "pakistan") return formatPkr(cents);
+const PACKAGE_REGION = "usa";
+
+function formatMoney(cents) {
   return `$${((Number(cents) || 0) / 100).toFixed(0)}`;
 }
 
@@ -35,7 +33,12 @@ function formatDate(value) {
   }
 }
 
-const SITE_HOST_ROOT = process.env.NEXT_PUBLIC_SITE_HOST_ROOT || "technonairebuilder.com";
+function daysUntil(value) {
+  if (!value) return null;
+  const end = new Date(value).getTime();
+  if (Number.isNaN(end)) return null;
+  return Math.max(0, Math.ceil((end - Date.now()) / 86400000));
+}
 
 function amountForOffer(offer, interval) {
   if (!offer) return null;
@@ -65,25 +68,6 @@ function bannerOfferFor(offers, interval) {
   return specific[0] || fitting[0] || null;
 }
 
-function featureList(features) {
-  const address =
-    features?.technonaireAddress === "random"
-      ? "Random Technonaire address"
-      : features?.technonaireAddress === "chosen"
-        ? `Choose your .${SITE_HOST_ROOT} address`
-        : null;
-  return [
-    features?.live ? "Publishing" : null,
-    features?.hosting ? "Hosting + SSL" : null,
-    address,
-    features?.domain ? "Your own domain (DNS setup)" : null,
-    features?.pwa ? "PWA app" : null,
-    features?.premiumTemplates ? "All templates" : null,
-    features?.templateSwitch ? "Editor · switch templates" : null,
-    features?.versionHistory ? "Version history" : null,
-  ].filter(Boolean);
-}
-
 function planRank(plan) {
   return Number(plan?.rank) || 0;
 }
@@ -96,9 +80,10 @@ function normalizeCurrentPlanId(planId) {
 
 const CONTACT_EMAIL = "info@technonaire.com";
 
-function AddonCard({ item, badge, actionLabel, actionHref, onAction, busy, disabled, current }) {
-  const actionClassName =
-    "mt-5 whitespace-nowrap rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-2.5 text-center text-sm font-semibold text-cyan-100 hover:bg-cyan-500/25 disabled:opacity-50";
+function AddonCard({ item, badge, actionLabel, actionHref, onAction, busy, disabled, current, primary }) {
+  const actionClassName = primary
+    ? "mt-5 whitespace-nowrap rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-3 py-2.5 text-center text-sm font-semibold text-white hover:from-cyan-400 hover:to-blue-500 disabled:opacity-50"
+    : "mt-5 whitespace-nowrap rounded-full border border-cyan-400/40 bg-cyan-500/15 px-3 py-2.5 text-center text-sm font-semibold text-cyan-100 hover:bg-cyan-500/25 disabled:opacity-50";
 
   return (
     <div
@@ -108,12 +93,14 @@ function AddonCard({ item, badge, actionLabel, actionHref, onAction, busy, disab
           : "border-white/10 bg-[#07122a]/80"
       }`}
     >
-      <p className="text-xs uppercase tracking-wide text-blue-200/70">{badge}</p>
-      <h4 className="mt-2 text-lg font-semibold text-white">{item.name}</h4>
-      {item.compareAtLabel ? (
-        <p className="mt-1 text-sm text-blue-200/60 line-through">{item.compareAtLabel}</p>
+      {badge ? (
+        <p className="text-xs font-semibold tracking-[0.12em] text-blue-200/60 uppercase">{badge}</p>
       ) : null}
-      <p className="mt-1 text-2xl font-semibold text-cyan-200">{item.priceLabel}</p>
+      <h3 className={`${badge ? "mt-2" : ""} font-[family-name:var(--font-display)] text-xl font-semibold text-white`}>{item.name}</h3>
+      {item.compareAtLabel ? (
+        <p className="mt-2 text-sm text-blue-200/60 line-through">{item.compareAtLabel}</p>
+      ) : null}
+      <p className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-cyan-100">{item.priceLabel}</p>
       {item.yearlyNote ? (
         <p className="mt-2 inline-flex w-fit rounded-full bg-cyan-400 px-3 py-1 text-sm font-bold text-[#041018]">
           {item.yearlyNote}
@@ -122,9 +109,9 @@ function AddonCard({ item, badge, actionLabel, actionHref, onAction, busy, disab
       {item.offerNote ? (
         <p className="mt-1 text-xs font-medium text-cyan-200">{item.offerNote}</p>
       ) : null}
-      <p className="mt-2 text-xs text-blue-100">{item.description}</p>
-      <ul className="mt-4 flex-1 space-y-1.5 text-xs text-blue-100">
-        {(item.highlights || []).map((line) => (
+      <p className="mt-2 text-sm leading-6 text-blue-100/80">{item.description}</p>
+      <ul className="mt-4 flex-1 space-y-1.5 text-sm text-blue-100">
+        {(item.highlights || []).slice(0, 3).map((line) => (
           <li key={line}>· {line}</li>
         ))}
       </ul>
@@ -163,20 +150,9 @@ export default function PackageFlow({
   onContactUs,
   onCreateSiteRequest,
   sites = [],
-  onRegionConfirmed,
-  region = "usa",
-  regionLocked = false,
-  regionSaved = false,
   regionPrices = null,
-  regions = null,
   view = "all",
 }) {
-  const [draftRegion, setDraftRegion] = useState(region || "usa");
-  const [confirmedRegion, setConfirmedRegion] = useState(
-    regionLocked || regionSaved ? region || "usa" : "",
-  );
-  const [regionBusy, setRegionBusy] = useState(false);
-  const [regionNotice, setRegionNotice] = useState("");
   const [showSlotPicker, setShowSlotPicker] = useState(false);
   const [planChangePrompt, setPlanChangePrompt] = useState(null);
   const [showAddPaymentDialog, setShowAddPaymentDialog] = useState(false);
@@ -184,6 +160,7 @@ export default function PackageFlow({
   const [pendingPurchase, setPendingPurchase] = useState(null);
   const [billingInterval, setBillingInterval] = useState("yearly");
   const [launchOffers, setLaunchOffers] = useState([]);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -197,48 +174,6 @@ export default function PackageFlow({
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    setDraftRegion(region || "usa");
-  }, [region]);
-
-  useEffect(() => {
-    if (regionLocked || regionSaved) setConfirmedRegion(region || "usa");
-  }, [region, regionLocked, regionSaved]);
-
-  const regionConfirmed = regionLocked || (confirmedRegion !== "" && confirmedRegion === draftRegion);
-
-  function requireConfirmedRegion() {
-    if (regionLocked || regionConfirmed) return true;
-    setRegionNotice("Confirm your region above before choosing a plan.");
-    document.getElementById("plan-region")?.scrollIntoView({ behavior: "smooth", block: "center" });
-    return false;
-  }
-
-  async function confirmRegion() {
-    setRegionBusy(true);
-    setRegionNotice("");
-    try {
-      const res = await fetch("/api/region/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ region: draftRegion }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not save region");
-      setConfirmedRegion(draftRegion);
-      onRegionConfirmed?.(draftRegion);
-      setRegionNotice(
-        draftRegion === "pakistan"
-          ? "Pakistan confirmed. Choose a plan to request activation."
-          : "Region confirmed. Choose a plan below."
-      );
-    } catch (err) {
-      setRegionNotice(err.message || "Could not save region");
-    } finally {
-      setRegionBusy(false);
-    }
-  }
 
   const subStatus = billing?.subscriptionStatus || "none";
   const paidActive = Boolean(billing?.subscriptionActive);
@@ -286,7 +221,7 @@ export default function PackageFlow({
       ? billing.shopPackages
       : allPlans.filter((p) => p.id === "free" || monthlyPlanIds.has(p.id))
   ).map((plan) => {
-    const priced = withRegionPricing(plan, draftRegion, regionPrices, billingInterval);
+    const priced = withRegionPricing(plan, PACKAGE_REGION, regionPrices, billingInterval);
     if (!priced || priced.priceLabel === "Contact us" || !(Number(priced.priceCents) > 0)) return priced;
     const offer = pickOffer(
       launchOfferFor(launchOffers, priced.id, billingInterval, priced.priceCents),
@@ -309,134 +244,122 @@ export default function PackageFlow({
       offerNote: offerPhrase(offer),
     };
   });
-  const pricedCurrentPlan = withRegionPricing(currentPlan, draftRegion, regionPrices);
-  const pakistanPricing = draftRegion === "pakistan";
+  const pricedCurrentPlan = withRegionPricing(currentPlan, PACKAGE_REGION, regionPrices);
   const planRankById = { starter: 1, custom: 2, live: 2, domain: 3, pro: 4 };
 
-  const statusLabel = canceling ? "Cancels soon" : paidActive ? "Active" : "Free";
+  const statusLabel = canceling ? "Expiring soon" : paidActive ? "Active" : "Free";
+  const periodEndLabel = formatDate(billing?.currentPeriodEnd);
+  const daysLeft = daysUntil(billing?.currentPeriodEnd);
   const paidInvoices = invoices.filter((inv) => inv.status === "paid");
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       {showPlan ? (
         <>
-          <div className="grid gap-4 lg:grid-cols-2">
-          <div id="plan-region" className="rounded-2xl border border-white/10 bg-[#07122a]/80 p-5">
-            <p className="text-xs uppercase tracking-wide text-blue-200/70">Step 1</p>
-            <h3 className="mt-1 text-lg font-semibold text-white">
-              {regionConfirmed ? "Your region" : "Confirm your region"}
-            </h3>
-            <p className="mt-1 text-sm text-blue-100">
-              {regionLocked
-                ? "Pricing stays on this region."
-                : regionConfirmed
-                  ? "Saved. Pricing uses this region until you change it."
-                  : "Payment and pricing use this region. Confirm it once, then choose a package."}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              {regionLocked ? (
-                <p className="rounded-lg border border-white/15 bg-white px-4 py-2 text-sm font-medium text-gray-900">
-                  {(regions?.length ? regions : ALL_REGIONS).find((item) => item.id === draftRegion)?.name || draftRegion}
-                </p>
-              ) : (
-                <RegionSelector
-                  selectedRegion={draftRegion}
-                  regions={regions}
-                  onRegionChange={(nextRegion) => {
-                    setDraftRegion(nextRegion);
-                    setRegionNotice("");
-                  }}
-                />
-              )}
-              {regionLocked ? (
-                <p className="text-sm text-blue-200/80">Locked after your first subscription.</p>
-              ) : (
-                <button
-                  type="button"
-                  disabled={regionBusy || regionConfirmed}
-                  onClick={confirmRegion}
-                  className="rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-sm font-semibold disabled:opacity-60"
-                >
-                  {regionBusy ? "Saving…" : regionConfirmed ? "Region confirmed" : "Confirm region"}
-                </button>
-              )}
-            </div>
-            {regionNotice ? (
-              <p className={`mt-3 text-sm ${regionConfirmed ? "text-cyan-100" : "text-amber-200"}`}>
-                {regionNotice}
-              </p>
-            ) : null}
-          </div>
-
-          <div
-            className={`rounded-2xl border p-5 ${
-              paidActive
-                ? "border-emerald-400/30 bg-emerald-500/10"
+          <section
+            className={`w-full max-w-md rounded-2xl border p-5 shadow-[0_18px_40px_rgba(0,0,0,0.45)] ${
+              canceling
+                ? "border-amber-300/40 bg-amber-400/10"
                 : "border-white/10 bg-[#07122a]/80"
             }`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-blue-200/70">Current plan</p>
-                <p className="mt-1 text-xl font-semibold text-white">
-                  {paidActive
-                    ? currentPlan?.name || billing?.planName
-                    : "Free"}
-                </p>
-                <p className="mt-1 text-sm text-blue-100">
-                  {canceling
-                    ? `Keeps working until ${formatDate(billing?.currentPeriodEnd)}, then Free.`
-                    : paidActive
-                      ? `${pricedCurrentPlan?.priceLabel || billing?.priceLabel || ""} · Next period ${formatDate(billing?.currentPeriodEnd)}`
-                      : pakistanPricing
-                        ? "Default package · Rs 0 · 1 website · all templates · switch anytime. Cart & checkout is an add-on — contact us."
-                        : "Default package · $0 · 1 website · all templates · switch anytime. Cart & checkout is an add-on — contact us."}
-                </p>
-                <p className="mt-2 text-xs text-blue-200/80">
-                  Includes: {featureList(billing?.features).join(" · ") || "Free editor"}
-                </p>
-                {sitesUsed != null ? (
-                  <p className="mt-2 text-sm text-cyan-100">
-                    Using {sitesUsed} of {siteSlots} website slot{siteSlots === 1 ? "" : "s"}
-                    {billing?.liveSites != null
-                      ? ` · ${billing.liveSites} live${
-                          billing.estimatedMonthlyCents
-                            ? ` · ~$${(billing.estimatedMonthlyCents / 100).toFixed(0)}/mo`
-                            : ""
-                        }`
-                      : ""}
-                  </p>
-                ) : null}
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold tracking-[0.12em] text-blue-200/60 uppercase">
+                Current plan
+              </p>
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${
                   canceling
-                    ? "bg-amber-400/20 text-amber-100"
+                    ? "bg-amber-300 text-[#3b2204]"
                     : paidActive
-                      ? "bg-emerald-400/20 text-emerald-200"
+                      ? "bg-emerald-400/20 text-emerald-100"
                       : "bg-white/10 text-blue-100"
                 }`}
               >
                 {statusLabel}
               </span>
             </div>
-          </div>
-          </div>
+            <h2 className="mt-3 font-[family-name:var(--font-display)] text-2xl font-semibold text-white">
+              {paidActive ? currentPlan?.name || billing?.planName || "Paid" : "Free"}
+              <span className="ml-2 text-cyan-100">
+                {paidActive ? pricedCurrentPlan?.priceLabel || billing?.priceLabel || "" : "$0"}
+              </span>
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-blue-100/80">
+              {canceling
+                ? `Active until ${periodEndLabel}${
+                    daysLeft != null
+                      ? daysLeft === 0
+                        ? ", ending today"
+                        : daysLeft === 1
+                          ? ", 1 day left"
+                          : `, ${daysLeft} days left`
+                      : ""
+                  }. Then it returns to Free.`
+                : paidActive
+                  ? `${billing?.currentPeriodEnd ? `Renews ${periodEndLabel}` : "Renews at the end of this period"}${
+                      billing?.cardOnFile?.label ? ` · ${billing.cardOnFile.label}` : ""
+                    }.`
+                  : "One website, all templates, and you can switch anytime."}
+            </p>
+            <p className="mt-3 text-sm text-blue-100/80">
+              {sitesUsed == null
+                ? `${siteSlots} website slot${siteSlots === 1 ? "" : "s"}`
+                : `${sitesUsed} of ${siteSlots} website slots`}
+              {billing?.liveSites != null ? ` · ${billing.liveSites} live` : ""}
+            </p>
+
+            {paidActive && !canceling ? (
+              <div className="mt-4 border-t border-white/10 pt-4">
+                {confirmCancel ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="max-w-xl text-sm leading-6 text-blue-100/80">
+                      Cancel at the end of this period ({periodEndLabel})? You keep this plan until then, then return to Free.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmCancel(false)}
+                        className="rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/5 disabled:opacity-60"
+                      >
+                        Keep plan
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmCancel(false);
+                          onAction("cancel");
+                        }}
+                        className="rounded-full border border-rose-300/50 bg-rose-500/15 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/25 disabled:opacity-60"
+                      >
+                        {busy ? "Canceling…" : "Cancel plan"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmCancel(true)}
+                    className="rounded-full border border-rose-300/40 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/10 disabled:opacity-60"
+                  >
+                    Cancel plan
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </section>
 
           {showPlan && message && !showBilling ? (
             <p className="text-sm text-cyan-200">{message}</p>
           ) : null}
 
           <div>
-            <div className="max-w-xl">
-              <h3 className="text-lg font-semibold text-white">Packages</h3>
-              <p className="mt-1 text-sm leading-6 text-blue-100/75">
-                {pakistanPricing
-                  ? "Everyone starts on Free. Prices are in PKR and Pakistan plans are activated with local payment. Pro + PWA is contact us."
-                  : "Everyone starts on Free. Prices are on each plan below. Pro + PWA is contact us."}
-              </p>
-            </div>
-            <div className="mt-5 flex flex-col items-center">
+            <div>
+              <div className="flex flex-wrap items-center gap-4">
+              <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold text-white">Choose a package</h2>
               <div
                 role="group"
                 aria-label="Billing period"
@@ -468,55 +391,72 @@ export default function PackageFlow({
                   </span>
                 </button>
               </div>
-              <p className="mt-2 h-4 text-xs leading-4 text-cyan-200/80">
-                {billingInterval === "yearly" ? "Pay for 10 months and get the full year." : ""}
+              </div>
+              <p className="mt-1 text-sm text-blue-100/80">
+                {paidActive
+                  ? "Switch anytime. Prices are in US dollars."
+                  : "You’re on Free. Pick a package when you want to publish."}
               </p>
             </div>
             {bannerOffer?.valueType ? (
-              <div className="offer-banner relative mx-auto mt-4 max-w-3xl overflow-hidden rounded-2xl border border-cyan-300/40 bg-gradient-to-r from-cyan-500/25 via-[#0c3a5a] to-blue-600/25 px-5 py-4 text-center">
+              <div className="relative mt-5 w-full overflow-hidden rounded-2xl border border-cyan-200/40 px-4 py-4 sm:w-1/2 sm:px-5 sm:py-4">
                 <div
                   className="pointer-events-none absolute inset-0"
                   style={{
-                    backgroundImage:
-                      "radial-gradient(ellipse 60% 80% at 50% 0%, rgba(34,211,238,0.28), transparent 70%)",
+                    background:
+                      "radial-gradient(ellipse 55% 140% at 8% 50%, rgba(34,211,238,0.35), transparent 60%), radial-gradient(ellipse 50% 140% at 92% 50%, rgba(239,68,68,0.38), transparent 58%), linear-gradient(105deg, #071426 0%, #0c3a66 48%, #3f1220 100%)",
                   }}
                 />
-                <div className="offer-banner-sweep pointer-events-none" />
-                <div className="relative">
-                  <p className="inline-flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.16em] text-cyan-200 uppercase">
-                    <span className="relative flex h-2 w-2">
-                      <span className="offer-banner-ping absolute inline-flex h-full w-full rounded-full bg-cyan-200" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-300" />
-                    </span>
-                    Special offer
-                  </p>
-                  <p className="mt-1 font-[family-name:var(--font-display)] text-xl font-semibold text-white">
-                    {offerPhrase(bannerOffer)}
-                  </p>
-                  <p className="mt-1 text-sm text-cyan-100/80">
-                    One time per customer
-                    {bannerOffer.daysRemaining != null
-                      ? ` · Ends in ${bannerOffer.daysRemaining} day${bannerOffer.daysRemaining === 1 ? "" : "s"}`
-                      : ""}
-                  </p>
+                <div className="relative flex items-center gap-3 sm:gap-6">
+                  <img
+                    src="/offers/offer-gift-box.jpg"
+                    alt=""
+                    className="h-16 w-16 shrink-0 object-cover sm:h-20 sm:w-20"
+                    style={{
+                      maskImage: "radial-gradient(circle, black 58%, transparent 78%)",
+                      WebkitMaskImage: "radial-gradient(circle, black 58%, transparent 78%)",
+                    }}
+                  />
+                  <div className="min-w-0 flex-1 text-center">
+                    <p className="text-xs font-bold tracking-[0.18em] text-cyan-100 uppercase">
+                      Special offer
+                    </p>
+                    <p className="mt-1 font-[family-name:var(--font-display)] text-2xl font-semibold text-white">
+                      {offerPhrase(bannerOffer)}
+                    </p>
+                    <p className="mt-2 inline-flex rounded-full bg-white/15 px-3 py-1 text-sm text-white">
+                      One time per customer
+                      {bannerOffer.daysRemaining != null
+                        ? ` · Ends in ${bannerOffer.daysRemaining} day${bannerOffer.daysRemaining === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
+                  </div>
+                  <img
+                    src="/offers/offer-gift-red.jpg"
+                    alt=""
+                    className="h-16 w-16 shrink-0 object-cover sm:h-20 sm:w-20"
+                    style={{
+                      maskImage: "radial-gradient(circle, black 58%, transparent 78%)",
+                      WebkitMaskImage: "radial-gradient(circle, black 58%, transparent 78%)",
+                    }}
+                  />
                 </div>
               </div>
             ) : null}
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {shopPackages.map((item) => {
                 if (item.id === "free" || item.billingType === "included") {
-                  const onFree = !paidActive;
                   return (
                     <AddonCard
                       key={item.id}
                       item={item}
-                      badge="Default"
-                      current={onFree}
+                      badge={!paidActive ? "Your plan" : "Default"}
+                      current={!paidActive}
                       actionLabel={null}
                     />
                   );
                 }
-                
+
                 // Pro plan is contact-only
                 if (item.id === "pro" || item.contactOnly) {
                   return (
@@ -525,6 +465,7 @@ export default function PackageFlow({
                       item={item}
                       badge="Enterprise"
                       current={false}
+                      primary
                       actionLabel="Contact us"
                       busy={busy}
                       disabled={false}
@@ -542,28 +483,30 @@ export default function PackageFlow({
                 const itemCents = Number(item.priceCents) || 0;
                 const differenceCents = Math.max(0, (itemCents - currentCents) * liveQty);
                 let actionLabel = null;
+                let primary = false;
                 if (stripe) {
                   if (isCurrent && canceling) {
                     actionLabel = "Keep this plan";
+                    primary = true;
                   } else if (isUpgrade) {
-                    actionLabel = `Upgrade · +${formatMoney(differenceCents, draftRegion)} now`;
+                    actionLabel = `Upgrade · +${formatMoney(differenceCents)} now`;
+                    primary = true;
                   } else if (!isCurrent && !canceling) {
-                    actionLabel = isDowngrade
-                      ? `Switch · ${item.priceLabel}`
-                      : `Subscribe · ${item.priceLabel}`;
+                    actionLabel = isDowngrade ? `Switch to ${item.name}` : `Choose ${item.name}`;
+                    primary = !isDowngrade;
                   }
                 }
                 return (
                   <AddonCard
                     key={item.id}
                     item={item}
-                    badge={isUpgrade ? "Upgrade" : isDowngrade ? "Downgrade" : billingInterval === "yearly" ? "Yearly" : "Monthly"}
+                    badge={isCurrent && !canceling ? "Your plan" : isUpgrade ? "Upgrade" : isDowngrade ? "Smaller plan" : null}
                     current={isCurrent && !canceling}
+                    primary={primary}
                     actionLabel={actionLabel}
                     busy={busy}
                     disabled={!stripe}
                     onAction={() => {
-                      if (!requireConfirmedRegion()) return;
                       if (isCurrent && canceling) {
                         setPlanChangePrompt({
                           planId: item.id,
@@ -586,11 +529,11 @@ export default function PackageFlow({
                           mode: "upgrade",
                           title: `Upgrade to ${item.name}?`,
                           description: canceling
-                            ? `We’ll stop the cancellation. Confirm to charge ${formatMoney(differenceCents, draftRegion)} now on your saved card (the difference). Starting next month you’ll be billed ${item.priceLabel}.`
-                            : `Confirm to charge ${formatMoney(differenceCents, draftRegion)} now on your saved card (the difference). Starting next month you’ll be billed ${item.priceLabel}.`,
-                          confirmLabel: `Charge ${formatMoney(differenceCents, draftRegion)} & upgrade`,
+                            ? `We’ll stop the cancellation. Confirm to charge ${formatMoney(differenceCents)} now on your saved card (the difference). Starting next month you’ll be billed ${item.priceLabel}.`
+                            : `Confirm to charge ${formatMoney(differenceCents)} now on your saved card (the difference). Starting next month you’ll be billed ${item.priceLabel}.`,
+                          confirmLabel: `Charge ${formatMoney(differenceCents)} & upgrade`,
                           requireChargeConfirm: true,
-                          chargeConfirmLabel: `I confirm charging ${formatMoney(differenceCents, draftRegion)} to ${card.label}`,
+                          chargeConfirmLabel: `I confirm charging ${formatMoney(differenceCents)} to ${card.label}`,
                           cardLabel: card.label,
                           changeCardOnly: false,
                         });
@@ -632,10 +575,12 @@ export default function PackageFlow({
           </div>
 
           <div className="space-y-4">
+            {paidActive ? (
+            <>
             <div>
-              <h3 className="text-lg font-semibold text-white">Add a website</h3>
-              <p className="mt-1 text-sm text-blue-100">
-                Each website has its own plan, at that plan&apos;s full price. Only one website can be on Free. If your websites are on Starter or another plan, you can add one Free website.
+              <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold text-white">Add a website</h2>
+              <p className="mt-1 text-sm text-blue-100/80">
+                Each website has its own plan, at that plan&apos;s full price. Only one website can be on Free.
               </p>
             </div>
 
@@ -697,7 +642,6 @@ export default function PackageFlow({
                             type="button"
                             disabled={busy}
                             onClick={() => {
-                              if (!requireConfirmedRegion()) return;
                               setShowSlotPicker(false);
                               const card = billing?.cardOnFile;
                               const hasCard = Boolean(billing?.hasCardOnFile && card?.label);
@@ -748,15 +692,17 @@ export default function PackageFlow({
                 )}
               </div>
             )}
+            </>
+            ) : null}
 
             <div className="space-y-3">
               <div>
-                <h3 className="text-lg font-semibold text-white">Add-ons</h3>
-                <p className="mt-1 text-sm text-blue-100">
+                <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold text-white">Add-ons</h2>
+                <p className="mt-1 text-sm text-blue-100/80">
                   Optional extras. Cart is not included in templates — contact us to add it.
                 </p>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-6 sm:grid-cols-2">
                 {(billing?.shopAddons || billing?.contactAddons || []).map((item) => {
                   const hasCart =
                     item.id === "cart" &&
@@ -907,7 +853,6 @@ export default function PackageFlow({
             onAction("portal");
             return;
           }
-          if (!requireConfirmedRegion()) return;
           if (planChangePrompt?.mode === "buy-slot") {
             const slotPlanId = planChangePrompt.slotPlanId;
             setPlanChangePrompt(null);
@@ -933,7 +878,6 @@ export default function PackageFlow({
         busy={busy}
         onSuccess={() => {
           setShowAddPaymentDialog(false);
-          if (!requireConfirmedRegion()) return;
           // After card is added, automatically retry the purchase
           if (pendingPurchase?.action === "subscribe") {
             onAction("subscribe-onsite", pendingPurchase.planId, purchaseExtra);
