@@ -363,12 +363,13 @@ export default function EditPageClient() {
               disabled={templateBusy}
               onTemplate={requestTemplateChange}
             />
-            <IconAction label="Preview" href={previewHref} newTab className="border border-white/15 text-white hover:bg-white/10">
+            <IconAction label="Preview" showTip href={previewHref} newTab className="border border-white/15 text-white hover:bg-white/10">
               <EyeIcon />
             </IconAction>
             {canGoLive || siteIsLive ? (
               <IconAction
                 label={liveBusy ? "Updating…" : siteIsLive ? "Take offline" : "Go live"}
+                showTip
                 disabled={liveBusy}
                 onClick={toggleLive}
                 className={
@@ -382,6 +383,7 @@ export default function EditPageClient() {
             ) : (
               <IconAction
                 label="Upgrade"
+                showTip
                 href="/profile#plan"
                 onClick={(e) => {
                   e.preventDefault();
@@ -523,26 +525,44 @@ function AccountMenu({ email, onLogout, extraLinks = [] }) {
   );
 }
 
-function IconAction({ label, className, children, href, onClick, disabled, newTab }) {
+function IconAction({ label, className, children, href, onClick, disabled, newTab, showTip = false }) {
+  const [shown, setShown] = useState(false);
   const classes = `flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-default ${className}`;
+  let control;
   if (newTab) {
-    return (
+    control = (
       <Link href={href} target="_blank" aria-label={label} className={classes}>
         {children}
       </Link>
     );
-  }
-  if (href) {
-    return (
+  } else if (href) {
+    control = (
       <a href={href} aria-label={label} onClick={onClick} className={classes}>
         {children}
       </a>
     );
+  } else {
+    control = (
+      <button type="button" disabled={disabled} onClick={onClick} aria-label={label} className={classes}>
+        {children}
+      </button>
+    );
   }
   return (
-    <button type="button" disabled={disabled} onClick={onClick} aria-label={label} className={classes}>
-      {children}
-    </button>
+    <span
+      className="relative inline-flex"
+      onMouseEnter={() => setShown(true)}
+      onMouseLeave={() => setShown(false)}
+      onFocus={() => setShown(true)}
+      onBlur={() => setShown(false)}
+    >
+      {control}
+      {showTip && shown ? (
+        <span className="pointer-events-none absolute top-full left-1/2 z-[80] mt-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-white/15 bg-[#0b1222] px-2.5 py-1 text-xs font-semibold text-white shadow-xl">
+          {label}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -584,6 +604,8 @@ function OfflineIcon() {
 }
 
 function TemplateSelect({ templates, currentId, disabled, onTemplate }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
   const groups = [];
   for (const template of templates) {
     const id = template.category || "general";
@@ -594,32 +616,76 @@ function TemplateSelect({ templates, currentId, disabled, onTemplate }) {
     }
     group.items.push(template);
   }
-  const known = templates.some((template) => template.id === currentId);
+  const current = templates.find((template) => template.id === currentId);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event) {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    }
+    function onKey(event) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   return (
-    <label className="flex min-w-0 items-center">
-      <select
+    <div className="relative" ref={rootRef}>
+      <button
+        type="button"
         aria-label="Template"
+        aria-expanded={open}
         disabled={disabled}
-        className="h-9 w-40 cursor-pointer truncate rounded-full border border-white/15 bg-white px-3 text-sm font-medium text-zinc-900 outline-none ring-cyan-400/40 focus:ring-2 disabled:cursor-default disabled:opacity-60 sm:w-52"
-        value={known ? currentId : ""}
-        onChange={(event) => {
-          if (event.target.value) onTemplate(event.target.value);
-        }}
+        onClick={() => setOpen((value) => !value)}
+        className="flex h-9 w-40 cursor-pointer items-center justify-between gap-2 rounded-full border border-white/15 bg-[#040b1a] px-3 text-left text-sm font-medium text-white outline-none ring-cyan-400/40 focus:ring-2 disabled:cursor-default disabled:opacity-60 sm:w-52"
       >
-        {known ? null : <option value="">Choose a template</option>}
-        {groups.map((group) => (
-          <optgroup key={group.id} label={group.label}>
-            {group.items.map((template) => (
-              <option key={template.id} value={template.id} disabled={Boolean(template.locked)}>
-                {template.label}
-                {template.locked ? " · Locked" : ""}
-                {template.dineOs ? " (DineOS)" : ""}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+        <span className="truncate">{current?.label || "Choose a template"}</span>
+        <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-blue-100" fill="currentColor" aria-hidden="true">
+          <path d="M5.5 7.5 10 12l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open ? (
+        <div
+          className="absolute right-0 z-[80] mt-2 max-h-72 w-56 overflow-y-auto rounded-xl border border-white/15 bg-[#040b1a] py-1 shadow-xl [scrollbar-color:rgba(255,255,255,0.35)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/30 [&::-webkit-scrollbar-track]:bg-transparent"
+          role="listbox"
+          aria-label="Template"
+        >
+          {groups.map((group) => (
+            <div key={group.id} className="py-1">
+              <p className="px-3 pt-1.5 pb-1 text-xs font-bold tracking-wide text-white uppercase">
+                {group.label}
+              </p>
+              {group.items.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  role="option"
+                  aria-selected={template.id === currentId}
+                  disabled={Boolean(template.locked)}
+                  onClick={() => {
+                    onTemplate(template.id);
+                    setOpen(false);
+                  }}
+                  className={`block w-full cursor-pointer px-3 py-1.5 text-left text-sm disabled:cursor-default disabled:opacity-40 ${
+                    template.id === currentId
+                      ? "bg-white/10 font-semibold text-white"
+                      : "text-blue-100 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  {template.label}
+                  {template.locked ? " · Locked" : ""}
+                  {template.dineOs ? " (DineOS)" : ""}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
