@@ -61,7 +61,7 @@ export default async function AdminTemplatePreview({
 
   const basePath = `${pathPrefix}/${id}`;
   const templatesHref =
-    backHref || (pathPrefix.startsWith("/admin") ? "/admin/settings#templates" : "/profile#templates");
+    backHref || (pathPrefix.startsWith("/admin") ? "/admin/settings/templates" : "/settings/templates");
   const showApply = user.role === "owner";
   const index = TEMPLATE_IDS.indexOf(id);
   const previousId = index > 0 ? TEMPLATE_IDS[index - 1] : null;

@@ -87,7 +87,7 @@ function SuccessContent() {
               Try Again
             </Link>
             <Link
-              href="/profile#plan"
+              href="/settings/plan"
               className="block text-sm text-blue-200/70 hover:text-white transition"
             >
               Return to Profile
@@ -124,7 +124,7 @@ function SuccessContent() {
 
         <div className="space-y-3">
           <Link
-            href="/profile#websites"
+            href="/settings/website"
             className="block w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 font-semibold transition hover:from-cyan-400 hover:to-blue-500"
           >
             {mode === "buy-slot" ? "Create Your Website" : "Go to Dashboard"}

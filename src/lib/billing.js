@@ -46,8 +46,8 @@ export function normalizeBillingReturnTo(value, fallback = "plan") {
 function profileCheckoutUrls(base, { returnTo, fallback = "plan" } = {}) {
   const from = normalizeBillingReturnTo(returnTo, fallback);
   return {
-    success_url: `${base}/profile?checkout=success&session_id={CHECKOUT_SESSION_ID}&from=${from}`,
-    cancel_url: `${base}/profile?checkout=cancel&from=${from}`,
+    success_url: `${base}/settings/${from === "websites" ? "website" : from}?checkout=success&session_id={CHECKOUT_SESSION_ID}&from=${from}`,
+    cancel_url: `${base}/settings/${from === "websites" ? "website" : from}?checkout=cancel&from=${from}`,
     returnTo: from,
   };
 }
@@ -2158,7 +2158,7 @@ export async function createBillingPortal(userId) {
   const stripe = getStripe();
   const session = await stripe.billingPortal.sessions.create({
     customer: user.stripeCustomerId,
-    return_url: `${appBaseUrl()}/profile`,
+    return_url: `${appBaseUrl()}/settings/billing`,
   });
   return { url: session.url };
 }

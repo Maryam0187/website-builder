@@ -126,7 +126,7 @@ export default function InvoicePage() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#070f1f] px-6 text-center text-blue-100">
         <p className="text-red-300">{error || "Invoice not found"}</p>
-        <a href="/profile#billing" className="text-cyan-200 underline">
+        <a href="/settings/billing" className="text-cyan-200 underline">
           Back to Billing
         </a>
       </div>
@@ -228,7 +228,7 @@ export default function InvoicePage() {
 
       <header className="border-b border-white/10 bg-[#040b1a]/85 print:hidden">
         <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 px-6 py-5">
-          <BrandLogo href="/profile" subtitle="Invoice" compact />
+          <BrandLogo href="/settings/billing" subtitle="Invoice" compact />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -238,7 +238,7 @@ export default function InvoicePage() {
               Print / Save PDF
             </button>
             <a
-              href="/profile#billing"
+              href="/settings/billing"
               className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/25"
             >
               Back to Billing
@@ -437,7 +437,7 @@ export default function InvoicePage() {
                       Click below to name and create your new website.
                     </p>
                     <a
-                      href={`/profile?slotPlanId=${invoice.slotPlanId}#plan`}
+                      href={`/settings/plan?slotPlanId=${invoice.slotPlanId}`}
                       className="mt-4 inline-block rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90"
                     >
                       Create Your Website →

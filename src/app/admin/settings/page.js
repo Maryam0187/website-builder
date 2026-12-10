@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { adminHashFromSection, adminSettingsPath } from "@/lib/settings-paths";
 import BrandLogo from "@/components/BrandLogo";
 import RegionPricingPanel from "@/components/admin/RegionPricingPanel";
 import DiscountsPanel from "@/components/admin/DiscountsPanel";
@@ -18,25 +19,11 @@ const NAV = [
   { href: "#templates", label: "Templates" },
 ];
 
-function normalizeAdminHash(hash) {
-  const first = String(hash || "")
-    .toLowerCase()
-    .split("#")
-    .map((part) => part.trim())
-    .filter(Boolean)[0];
-  const next = first ? `#${first}` : "";
-  if (next === "#region" || next === "#regions" || next === "#region-pricing") return "#pricing";
-  if (next === "#authenticator" || next === "#security" || next === "#totp") return "#2fa";
-  if (next === "#coupons" || next === "#coupon") return "#discounts";
-  if (next === "#template") return "#templates";
-  if (NAV.some((item) => item.href === next)) return next;
-  return "#pricing";
-}
-
-export default function AdminSettingsPage() {
+export default function AdminSettingsPage({ section } = {}) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState(null);
-  const [activeHash, setActiveHash] = useState("#pricing");
+  const [activeHash, setActiveHash] = useState(() => (section ? adminHashFromSection(section) : "#pricing"));
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +39,7 @@ export default function AdminSettingsPage() {
         return;
       }
       if (data.user.role !== "admin") {
-        router.replace("/profile");
+        router.replace("/settings/account");
         return;
       }
       if (!cancelled) setUser(data.user);
@@ -63,22 +50,28 @@ export default function AdminSettingsPage() {
   }, [router]);
 
   useEffect(() => {
-    function syncHash() {
-      const raw = window.location.hash;
-      const next = normalizeAdminHash(raw);
-      setActiveHash(next);
-      if (raw !== next) {
-        window.history.replaceState(null, "", `/admin/settings${next}`);
-      }
-    }
-    syncHash();
-    window.addEventListener("hashchange", syncHash);
-    return () => window.removeEventListener("hashchange", syncHash);
-  }, []);
+    if (section) return;
+    router.replace(adminSettingsPath(window.location.hash || "pricing"));
+  }, [section, router]);
+
+  useEffect(() => {
+    if (!section) return;
+    setActiveHash(adminHashFromSection(section));
+    const canonical = adminSettingsPath(section);
+    if (pathname !== canonical) router.replace(canonical);
+  }, [section, pathname, router]);
 
   async function logout() {
     await fetch("/api/auth", { method: "DELETE" });
     router.push("/login");
+  }
+
+  if (!section) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#040b1a] text-blue-100">
+        Opening settings…
+      </div>
+    );
   }
 
   if (!user) {
@@ -116,7 +109,12 @@ export default function AdminSettingsPage() {
             return (
               <a
                 key={item.href}
-                href={item.href}
+                href={adminSettingsPath(item.href)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setActiveHash(item.href);
+                  router.push(adminSettingsPath(item.href));
+                }}
                 className={`relative whitespace-nowrap rounded-md px-3 py-2 text-sm transition ${
                   active
                     ? "bg-white/10 text-white before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-cyan-400"
