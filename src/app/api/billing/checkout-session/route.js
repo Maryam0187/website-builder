@@ -24,21 +24,6 @@ export async function POST(request) {
   const rateCheck = await applyRateLimit(request, rateLimiters.checkout, 'checkout-session', user.id);
   if (rateCheck.limited) return rateCheck.response;
 
-  const { getBillingRegion, regionAllowsStripe } = await import("@/lib/billing-regions");
-  const { getRegionName } = await import("@/lib/region-detection");
-  const userRegion = user.region || "usa";
-  const regionRow = await getBillingRegion(userRegion);
-  if (!(await regionAllowsStripe(userRegion))) {
-    const name = regionRow?.name || getRegionName(userRegion);
-    return NextResponse.json({
-      error: regionRow && !regionRow.enabled
-        ? `${name} is not available for checkout.`
-        : `Stripe payments are not available in ${name}. Please contact us for payment options.`,
-      region: userRegion,
-      requiresContact: true,
-    }, { status: 403 });
-  }
-
   try {
     const body = await request.json();
     const planId = String(body.planId || "starter").trim();
@@ -75,7 +60,7 @@ export async function POST(request) {
     const { quotePlanCharge } = await import("@/lib/checkout-quote");
     const { formatRegionAmount } = await import("@/lib/plan-price-label");
     const quoted = await quotePlanCharge({
-      region: userRegion,
+      region: "usa",
       planId,
       mode,
       billingInterval,

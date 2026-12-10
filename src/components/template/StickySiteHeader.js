@@ -10,6 +10,7 @@ export default function StickySiteHeader({
   overlay = false,
   className = "",
   children,
+  editMode = false,
 }) {
   const [scrolled, setScrolled] = useState(false);
 
@@ -24,8 +25,9 @@ export default function StickySiteHeader({
     return () => node.removeEventListener("scroll", onScroll);
   }, []);
 
-  const base =
-    "z-40 w-full sticky top-0 transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200";
+  const base = `z-40 w-full sticky ${
+    editMode ? "top-[var(--editor-bar-h,3.5rem)]" : "top-0"
+  } transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200`;
   const surface = overlay
     ? scrolled
       ? "border-b border-white/15 bg-[#07111f] shadow-md"

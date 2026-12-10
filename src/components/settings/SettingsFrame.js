@@ -14,7 +14,7 @@ export default function SettingsFrame({ user, activeHref = "#templates", childre
   const navItems =
     role === "admin"
       ? [
-          { href: "/admin/settings#pricing", hash: "#pricing", label: "Region pricing" },
+          { href: "/admin/settings#pricing", hash: "#pricing", label: "Packages" },
           { href: "/admin/settings#2fa", hash: "#2fa", label: "2FA" },
           { href: "/admin/settings#discounts", hash: "#discounts", label: "Discounts" },
           { href: "/admin/settings#templates", hash: "#templates", label: "Templates" },

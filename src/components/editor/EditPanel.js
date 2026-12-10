@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { imageFileError } from "@/lib/image-rules";
 
 const DEFAULT_SIZES = [
   { label: "Auto", value: "", title: "Use template default" },
@@ -29,29 +30,21 @@ function parseCustomSize(fontSize) {
   };
 }
 
-export default function EditPanel({ draft, onClose, onSave }) {
-  const [value, setValue] = useState("");
-  const [color, setColor] = useState("");
-  const [fontSize, setFontSize] = useState("");
-  const [fontWeight, setFontWeight] = useState("");
-  const [customAmount, setCustomAmount] = useState("");
-  const [customUnit, setCustomUnit] = useState("px");
+export default function EditPanel({ draft, siteId, onClose, onSave }) {
+  const [value, setValue] = useState(draft?.value ?? "");
+  const [color, setColor] = useState(draft?.color || "");
+  const [fontSize, setFontSize] = useState(draft?.fontSize || "");
+  const [fontWeight, setFontWeight] = useState(draft?.fontWeight || "");
+  const initialSize = parseCustomSize(draft?.fontSize || "");
+  const [customAmount, setCustomAmount] = useState(initialSize.isCustom ? initialSize.amount : "");
+  const [customUnit, setCustomUnit] = useState(initialSize.unit || "px");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
 
   const isTextEdit = draft?.type === "text" || draft?.type === "textarea";
   const parsed = useMemo(() => parseCustomSize(fontSize), [fontSize]);
   const isCustomSelected = parsed.isCustom;
-
-  useEffect(() => {
-    setValue(draft?.value ?? "");
-    setColor(draft?.color || "");
-    const nextSize = draft?.fontSize || "";
-    setFontSize(nextSize);
-    setFontWeight(draft?.fontWeight || "");
-    const next = parseCustomSize(nextSize);
-    setCustomAmount(next.isCustom ? next.amount : "");
-    setCustomUnit(next.unit || "px");
-  }, [draft]);
 
   if (!draft) return null;
 
@@ -65,25 +58,61 @@ export default function EditPanel({ draft, onClose, onSave }) {
     setFontSize(`${amount}${unit}`);
   }
 
+  async function uploadImage(file) {
+    if (!file) return;
+    setUploadError("");
+    const rejected = await imageFileError(file);
+    if (rejected) {
+      setUploadError(rejected);
+      return;
+    }
+    if (!siteId) {
+      setUploadError("Open a website before uploading.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("siteId", String(siteId));
+      if (draft.path === "pages.home.hero.image") form.append("purpose", "profile");
+      const res = await fetch("/api/site/upload", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Upload failed");
+      setValue(data.url);
+      await onSave({ path: draft.path, value: data.url, styled: false });
+    } catch (err) {
+      setUploadError(err.message || "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function save() {
     setSaving(true);
-    let nextSize = fontSize || null;
-    if (isCustomSelected && customAmount) {
-      nextSize = `${customAmount}${customUnit}`;
+    setUploadError("");
+    try {
+      let nextSize = fontSize || null;
+      if (isCustomSelected && customAmount) {
+        nextSize = `${customAmount}${customUnit}`;
+      }
+      if (isTextEdit) {
+        await onSave({
+          path: draft.path,
+          value,
+          color: color || null,
+          fontSize: nextSize,
+          fontWeight: fontWeight || null,
+          styled: true,
+        });
+      } else {
+        await onSave({ path: draft.path, value, styled: false });
+      }
+    } catch (err) {
+      setUploadError(err.message || "Save failed");
+    } finally {
+      setSaving(false);
     }
-    if (isTextEdit) {
-      await onSave({
-        path: draft.path,
-        value,
-        color: color || null,
-        fontSize: nextSize,
-        fontWeight: fontWeight || null,
-        styled: true,
-      });
-    } else {
-      await onSave({ path: draft.path, value, styled: false });
-    }
-    setSaving(false);
   }
 
   const sizeLabel =
@@ -120,12 +149,43 @@ export default function EditPanel({ draft, onClose, onSave }) {
             onChange={(e) => setValue(e.target.value)}
           />
         </div>
+      ) : draft.type === "image" ? (
+        <div className="space-y-3">
+          <label className="block text-sm font-medium text-zinc-800">
+            Upload image
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploading || saving}
+              className="mt-2 block w-full text-sm text-zinc-700 file:mr-3 file:rounded-full file:border-0 file:bg-[#1a5f4a] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                uploadImage(file);
+              }}
+            />
+          </label>
+          <p className="text-xs text-zinc-500">JPEG, PNG, or WebP, under 5MB. Uploading saves it on this website.</p>
+          {value ? (
+            // User and R2 URLs are not a fixed image host, so next/image cannot optimize them.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={value} alt="" className="h-40 w-full rounded-xl object-cover" />
+          ) : null}
+          <input
+            className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 caret-zinc-900"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="https://..."
+          />
+          {uploadError ? <p className="text-sm text-red-700">{uploadError}</p> : null}
+          {uploading ? <p className="text-sm text-zinc-600">Uploading…</p> : null}
+        </div>
       ) : (
         <input
           className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 caret-zinc-900"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={draft.type === "image" ? "https://... or /uploads/..." : ""}
+          placeholder=""
           style={
             draft.type === "text"
               ? {
@@ -265,13 +325,17 @@ export default function EditPanel({ draft, onClose, onSave }) {
         </div>
       )}
 
+      {uploadError && draft.type !== "image" ? (
+        <p className="mt-3 text-sm text-red-700">{uploadError}</p>
+      ) : null}
+
       <button
         type="button"
-        disabled={saving}
+        disabled={saving || uploading}
         onClick={save}
         className="mt-4 w-full rounded-full bg-[#1a5f4a] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
       >
-        {saving ? "Saving…" : "Save change"}
+        {uploading ? "Uploading…" : saving ? "Saving…" : "Save change"}
       </button>
     </div>
   );

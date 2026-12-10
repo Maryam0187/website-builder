@@ -271,7 +271,7 @@ export default function LocalBusinessTemplate({
         ["--primary"]: theme.primary || "#1a5f4a",
       }}
     >
-      <StickySiteHeader overlay={overlayNav}>
+      <StickySiteHeader overlay={overlayNav} editMode={editMode}>
         <SiteNav
           content={normalized}
           slug={slug}

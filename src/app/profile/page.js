@@ -58,7 +58,6 @@ export default function ProfilePage() {
   const [sites, setSites] = useState([]);
   const [billing, setBilling] = useState(null);
   const [regionPrices, setRegionPrices] = useState(null);
-  const [regions, setRegions] = useState(null);
   const [invoices, setInvoices] = useState([]);
   const [billingMsg, setBillingMsg] = useState("");
   const [billingBusy, setBillingBusy] = useState(false);
@@ -145,7 +144,6 @@ export default function ProfilePage() {
       );
       setBilling(data.billing || null);
       if (data.regionPrices) setRegionPrices(data.regionPrices);
-      if (data.regions) setRegions(data.regions);
       setInvoices(data.invoices || []);
 
       if (checkout === "cancel") {
@@ -1602,9 +1600,7 @@ export default function ProfilePage() {
               <p className="mt-1 text-sm text-blue-100/80">
                 {user.role === "admin"
                   ? "Admins are not billed. Manage client invoices from the sites list."
-                  : user.region === "pakistan"
-                    ? "Choose or change your package. Pakistan prices are shown in PKR."
-                    : "Choose or change your package. Starter $9 · Custom $19 · Domain $29 · Pro + PWA $39."}
+                  : "See your plan, then choose a package. Prices are in US dollars."}
               </p>
 
               {user.role === "owner" ? (
@@ -1615,18 +1611,7 @@ export default function ProfilePage() {
                     invoices={invoices}
                     busy={billingBusy}
                     message={billingMsg}
-                    region={user.region || "usa"}
-                    regionLocked={Boolean(user.regionLocked)}
-                    regionSaved={Boolean(user.regionConfirmed)}
                     regionPrices={regionPrices}
-                    regions={regions}
-                    onRegionConfirmed={(nextRegion) =>
-                      setUser((current) =>
-                        current
-                          ? { ...current, region: nextRegion, regionConfirmed: true }
-                          : current
-                      )
-                    }
                     onAction={(action, id, extra = {}) =>
                       billingAction(action, id, { ...extra, returnTo: "plan" })
                     }

@@ -117,7 +117,7 @@ export default async function AdminHomePage({ searchParams }) {
           <div className="border-b border-white/10 px-6 py-4">
             <h2 className="font-semibold">All users</h2>
             <p className="mt-1 text-xs text-blue-200/80">
-              Open an account to reset a password, turn off an authenticator, unlock a region, or fix a stuck website.
+              Open an account to reset a password, turn off an authenticator, or fix a stuck website.
             </p>
           </div>
           <AdminUsersTable users={stats.owners} initialStuckOnly={stuckOnly} />

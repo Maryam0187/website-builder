@@ -56,19 +56,6 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const action = String(body.action || "").trim();
 
-  // Block Pakistan from Stripe operations
-  const stripeActions = ["subscribe", "checkout", "buy-site-slot", "buy-addon", "cancel-subscription", "downgrade"];
-  const buyingFreeWebsite =
-    action === "buy-site-slot" && String(body.slotPlanId || "").toLowerCase() === "free";
-  const userRegion = user.region || "usa";
-  const { regionAllowsStripe } = await import("@/lib/billing-regions");
-  if (stripeActions.includes(action) && !buyingFreeWebsite && !(await regionAllowsStripe(userRegion))) {
-    return NextResponse.json({
-      error: "Stripe payments not available in your region. Please contact us for payment options.",
-      region: userRegion,
-    }, { status: 400 });
-  }
-
   try {
     if (action === "start-trial") {
       return NextResponse.json(

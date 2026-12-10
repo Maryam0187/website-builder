@@ -34,9 +34,6 @@ export function ownerStuckReasons(user, { siteCount = 0, domainIssues = [] } = {
       label: "Stuck on the temporary password screen",
     });
   }
-  if (user.regionLocked) {
-    reasons.push({ id: "region", label: "Region is locked" });
-  }
   const subscription = String(user.subscriptionStatus || "none").toLowerCase();
   if (BILLING_STUCK.has(subscription)) {
     reasons.push({

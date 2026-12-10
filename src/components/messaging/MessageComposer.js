@@ -1,10 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { imageFileError } from "@/lib/image-rules";
 
 export async function uploadImages(fileList) {
+  const files = Array.from(fileList || []);
+  if (files.length > 8) throw new Error("Attach up to 8 images");
+  for (const file of files) {
+    const rejected = await imageFileError(file);
+    if (rejected) throw new Error(rejected);
+  }
   const form = new FormData();
-  Array.from(fileList).forEach((file) => form.append("files", file));
+  files.forEach((file) => form.append("files", file));
   const res = await fetch("/api/upload", { method: "POST", body: form });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "Upload failed");
@@ -82,7 +89,7 @@ export default function MessageComposer({ onSend, placeholder = "Write a message
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={onFiles} />
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={onFiles} />
           <button
             type="button"
             onClick={() => fileRef.current?.click()}

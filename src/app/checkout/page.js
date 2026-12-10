@@ -9,7 +9,6 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
-import { RegionBanner } from "@/components/RegionSelector";
 import { formatRegionAmount, offerFits, offerPhrase } from "@/lib/plan-price-label";
 
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim();
@@ -92,8 +91,6 @@ function CheckoutContent() {
   const [clientSecret, setClientSecret] = useState("");
   const [planDetails, setPlanDetails] = useState(null);
   const [error, setError] = useState("");
-  const [region, setRegion] = useState("usa");
-  const [requiresContact, setRequiresContact] = useState(false);
   const [charge, setCharge] = useState(null);
   const [subscriptionId, setSubscriptionId] = useState("");
   const [couponInput, setCouponInput] = useState("");
@@ -155,14 +152,7 @@ function CheckoutContent() {
           throw new Error(profile.error || "Sign in to continue");
         }
 
-        const savedRegion = profile.user?.region || "usa";
         if (cancelled) return;
-        setRegion(savedRegion);
-
-        if (savedRegion === "pakistan") {
-          setRequiresContact(true);
-          return;
-        }
 
         if (!PUBLISHABLE_KEY) {
           setError("Stripe is not configured. Contact support.");
@@ -184,11 +174,6 @@ function CheckoutContent() {
         if (cancelled) return;
 
         if (!res.ok) {
-          if (data.requiresContact || data.region === "pakistan") {
-            setRegion(data.region || savedRegion);
-            setRequiresContact(true);
-            return;
-          }
           if (refreshing || subscriptionId) {
             setCouponError(data.error || "That code could not be applied");
             return;
@@ -255,41 +240,6 @@ function CheckoutContent() {
     );
   }
 
-  if (requiresContact) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-[#040b1a] via-[#071227] to-[#0a1a35] py-12 px-4">
-        <div className="max-w-2xl mx-auto">
-          <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold text-white">Activation Required</h1>
-            <p className="mt-2 text-blue-100/85">Contact us to activate your plan</p>
-          </div>
-
-          <RegionBanner region={region} />
-
-          <div className="mt-8 rounded-2xl border border-white/10 bg-[#07122a]/80 p-8">
-            <p className="text-blue-100 mb-6">
-              Stripe payments are not available in Pakistan. We&apos;ll help you activate your {planId} plan with local payment methods like JazzCash or EasyPaisa.
-            </p>
-
-            <button
-              onClick={() => router.push(`/activation-request?planId=${planId}`)}
-              className="w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 font-semibold transition hover:from-cyan-400 hover:to-blue-500"
-            >
-              Submit Activation Request
-            </button>
-
-            <button
-              onClick={() => router.push("/profile#plan")}
-              className="w-full mt-4 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-6 py-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/25"
-            >
-              Return to Plan
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (!clientSecret && charge) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#040b1a] via-[#071227] to-[#0a1a35] p-4">
@@ -340,10 +290,6 @@ function CheckoutContent() {
           <p className="mt-2 text-blue-100/85">Secure payment powered by Stripe</p>
         </div>
         
-        <div className="mx-auto mb-6 w-full max-w-4xl">
-          <RegionBanner region={region} onChangeRegion={() => router.push("/profile#plan")} />
-        </div>
-
         <div className="mx-auto grid w-full max-w-4xl items-stretch gap-6 md:grid-cols-[minmax(0,1.25fr)_minmax(16rem,1fr)]">
           {/* Order Summary */}
           <div className="order-2 flex h-full flex-col rounded-2xl border border-white/10 bg-[#07122a]/80 p-6 md:p-7">

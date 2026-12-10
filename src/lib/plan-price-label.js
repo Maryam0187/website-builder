@@ -93,7 +93,9 @@ export function withRegionPricing(plan, regionId, regionPrices, billingInterval 
   const fallback = region === "pakistan" ? PAKISTAN_PRICING[plan.id] : null;
   if (!row && !fallback) return plan;
 
-  const currency = row?.currency || (region === "pakistan" ? "PKR" : "USD");
+  const currency = region === "usa"
+    ? "USD"
+    : (row?.currency || (region === "pakistan" ? "PKR" : "USD"));
   const source = row || fallback;
   const firstSite = catalogCents(source, "first", interval);
   const extraSite = catalogCents(source, "extra", interval);

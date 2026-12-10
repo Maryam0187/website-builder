@@ -1649,7 +1649,7 @@ export async function createStripeCheckout(userId, planId = "starter", { returnT
   const quantity = Math.max(1, liveCount);
   const { quotePlanCharge } = await import("./checkout-quote");
   const quoted = await quotePlanCharge({
-    region: user.region || "usa",
+    region: "usa",
     planId: plan.id,
     billingInterval: interval,
     couponCode,
@@ -1746,7 +1746,7 @@ async function grantFreeWebsite(user, plan) {
 async function quoteWebsitePlan(user, plan, billingInterval) {
   const { quotePlanCharge } = await import("./checkout-quote");
   return quotePlanCharge({
-    region: user.region || "usa",
+    region: "usa",
     planId: plan.id,
     mode: "subscribe",
     billingInterval: billingInterval === "yearly" ? "yearly" : "monthly",
@@ -2279,7 +2279,7 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
   const quantity = Math.max(1, liveCount);
   const { quotePlanCharge } = await import("./checkout-quote");
   const quoted = await quotePlanCharge({
-    region: user.region || "usa",
+    region: "usa",
     planId: plan.id,
     billingInterval: interval,
     couponCode,
