@@ -36,7 +36,6 @@ export default function EditPageClient() {
   const [status, setStatus] = useState("");
   const [pageId, setPageId] = useState("home");
   const [templates, setTemplates] = useState(() => listTemplates());
-  const [categoryFilter, setCategoryFilter] = useState(null);
   const [templateBusy, setTemplateBusy] = useState(false);
   const [pendingTemplateId, setPendingTemplateId] = useState(null);
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -44,6 +43,22 @@ export default function EditPageClient() {
   const [hasVersionHistory, setHasVersionHistory] = useState(false);
   const [liveBusy, setLiveBusy] = useState(false);
   const [goLiveOpen, setGoLiveOpen] = useState(false);
+  const editorBarRef = useRef(null);
+
+  useEffect(() => {
+    const bar = editorBarRef.current;
+    if (!bar) return;
+    const apply = () => {
+      document.documentElement.style.setProperty("--editor-bar-h", `${bar.offsetHeight}px`);
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--editor-bar-h");
+    };
+  }, [site, status]);
 
   useEffect(() => {
     (async () => {
@@ -282,7 +297,7 @@ export default function EditPageClient() {
       <div className="min-h-screen bg-[#070f1f] text-blue-100">
         <div className="border-b border-white/10 bg-[#040b1a]/95 px-4 py-3">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-            <BrandLogo href="/edit" subtitle="Owner editor" compact />
+            <BrandLogo href="/edit" subtitle="" compact />
             <AccountMenu email={user?.email} onLogout={logout} />
           </div>
         </div>
@@ -310,127 +325,85 @@ export default function EditPageClient() {
 
   return (
     <div className="relative min-h-screen bg-zinc-100">
-      <div className="sticky top-0 z-40 shadow-sm">
-        <div className="relative z-10 border-b border-white/10 bg-[#040b1a] text-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <BrandLogo href="/edit" subtitle="Owner editor" compact />
-            <div className="flex flex-wrap items-center gap-2">
-              {status && (
-                <span className="rounded-full bg-emerald-400/15 px-3 py-1.5 text-sm text-emerald-200">
-                  {status}
-                </span>
-              )}
-              <AccountMenu email={user?.email} onLogout={logout} />
-            </div>
+      <div
+        ref={editorBarRef}
+        className="sticky top-0 z-50 overflow-visible border-b border-white/10 bg-[#040b1a] text-white shadow-sm"
+      >
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2">
+          <div className="shrink-0">
+            <BrandLogo href="/edit" subtitle="" compact />
           </div>
-        </div>
-
-        <div className="border-b border-zinc-200 bg-white px-4 py-3">
-          <div className="mx-auto flex max-w-6xl flex-col gap-3">
-            <div className="min-w-0">
-              <p className="font-[family-name:var(--font-display)] text-lg font-semibold text-zinc-900">
-                {site.content?.brand?.name || "Your site"}
-                {siteIsLive ? (
-                  <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                    Live
-                  </span>
-                ) : (
-                  <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-600">
-                    Draft
-                  </span>
-                )}
-              </p>
-              <p className="text-xs text-zinc-500">
-                {user?.email ? `Signed in as ${user.email} · ` : ""}
-                Click any text, image, or color to edit. Text also has size and color.
-              </p>
-              {liveUrl ? (
-                <a
-                  href={liveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 block text-xs font-medium text-emerald-700 underline-offset-2 hover:underline"
-                >
-                  {liveUrl.replace(/^https?:\/\//, "")}
-                </a>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
+            <span
+              title={liveUrl || undefined}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                siteIsLive ? "bg-emerald-400/20 text-emerald-200" : "bg-white/10 text-blue-100"
+              }`}
+            >
+              {siteIsLive ? "Live" : "Draft"}
+            </span>
             {sites.length > 1 ? (
-              <label className="flex items-center gap-2 text-xs text-zinc-600">
-                <span className="font-semibold tracking-wide uppercase">Website</span>
-                <select
-                  className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 outline-none ring-cyan-400/30 focus:ring-2 disabled:opacity-60"
-                  value={site.id}
-                  disabled={switchBusy}
-                  onChange={(e) => switchSite(e.target.value)}
-                >
-                  {sites.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.content?.brand?.name || s.slug}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <select
+                aria-label="Website"
+                className="h-9 min-w-0 max-w-[8.5rem] cursor-pointer truncate rounded-full border border-white/15 bg-white px-3 text-sm font-medium text-zinc-900 outline-none ring-cyan-400/40 focus:ring-2 disabled:cursor-default disabled:opacity-60 sm:max-w-[11rem]"
+                value={site.id}
+                disabled={switchBusy}
+                onChange={(e) => switchSite(e.target.value)}
+              >
+                {sites.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.content?.brand?.name || s.slug}
+                  </option>
+                ))}
+              </select>
             ) : null}
-            <TemplateFilters
+            <TemplateSelect
               templates={templates}
               currentId={site.content?.template || "other"}
-              categoryFilter={categoryFilter}
-              onCategoryFilter={setCategoryFilter}
               disabled={templateBusy}
               onTemplate={requestTemplateChange}
             />
-
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Link
-                href={previewHref}
-                target="_blank"
-                className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            <IconAction label="Preview" href={previewHref} newTab className="border border-white/15 text-white hover:bg-white/10">
+              <EyeIcon />
+            </IconAction>
+            {canGoLive || siteIsLive ? (
+              <IconAction
+                label={liveBusy ? "Updating…" : siteIsLive ? "Take offline" : "Go live"}
+                disabled={liveBusy}
+                onClick={toggleLive}
+                className={
+                  siteIsLive
+                    ? "bg-amber-300 text-amber-950 hover:bg-amber-200 disabled:opacity-60"
+                    : "bg-emerald-400 text-emerald-950 hover:bg-emerald-300 disabled:opacity-60"
+                }
               >
-                Preview
-              </Link>
-              {hasVersionHistory ? (
-                <a
-                  href="/profile#websites"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    window.location.assign("/profile#websites");
-                  }}
-                  className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-                >
-                  Versions
-                </a>
-              ) : null}
-              {canGoLive || siteIsLive ? (
-                <button
-                  type="button"
-                  disabled={liveBusy}
-                  onClick={toggleLive}
-                  className={`rounded-full px-3 py-1.5 text-sm font-semibold disabled:opacity-60 ${
-                    siteIsLive
-                      ? "border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                      : "border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                  }`}
-                >
-                  {liveBusy ? "Updating…" : siteIsLive ? "Take offline" : "Go live"}
-                </button>
-              ) : (
-                <a
-                  href="/profile#plan"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    window.location.assign("/profile#plan");
-                  }}
-                  className="rounded-full border border-cyan-300 bg-cyan-50 px-3 py-1.5 text-sm font-semibold text-cyan-800 hover:bg-cyan-100"
-                >
-                  Upgrade
-                </a>
-              )}
-            </div>
+                {siteIsLive ? <OfflineIcon /> : <LiveIcon />}
+              </IconAction>
+            ) : (
+              <IconAction
+                label="Upgrade"
+                href="/profile#plan"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.location.assign("/profile#plan");
+                }}
+                className="bg-cyan-400 text-cyan-950 hover:bg-cyan-300"
+              >
+                <UpgradeIcon />
+              </IconAction>
+            )}
+            <AccountMenu
+              email={user?.email}
+              onLogout={logout}
+              extraLinks={
+                hasVersionHistory ? [{ href: "/profile#websites", label: "Versions" }] : []
+              }
+            />
           </div>
         </div>
-        </div>
+        {status ? (
+          <p className="border-t border-white/10 px-3 py-1.5 text-center text-xs text-emerald-200">{status}</p>
+        ) : null}
       </div>
 
       <TemplateChangeDialog
@@ -475,7 +448,7 @@ export default function EditPageClient() {
   );
 }
 
-function AccountMenu({ email, onLogout }) {
+function AccountMenu({ email, onLogout, extraLinks = [] }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -499,33 +472,48 @@ function AccountMenu({ email, onLogout }) {
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        aria-label="Account menu"
+        aria-label="Profile"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/5 text-white hover:bg-white/10"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/20"
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <circle cx="12" cy="8" r="3.2" />
-          <path d="M5 19.2c1.4-3 3.8-4.5 7-4.5s5.6 1.5 7 4.5" strokeLinecap="round" />
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+          <path d="M12 12.2a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 1.8c-4.1 0-7 2.1-7 5 0 .5.4.9.9.9h12.2c.5 0 .9-.4.9-.9 0-2.9-2.9-5-7-5Z" />
         </svg>
       </button>
       {open ? (
-        <div className="absolute right-0 z-20 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0b1222] py-1 shadow-xl">
+        <div className="absolute right-0 z-[90] mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0b1222] py-1 shadow-xl">
           {email ? <p className="truncate border-b border-white/10 px-3 py-2 text-xs text-blue-100/80">{email}</p> : null}
           <Link
             href="/profile"
             onClick={() => setOpen(false)}
-            className="block px-3 py-2 text-sm text-white hover:bg-white/10"
+            className="block cursor-pointer px-3 py-2 text-sm text-white hover:bg-white/10"
           >
             Settings
           </Link>
+          {extraLinks.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={(event) => {
+                setOpen(false);
+                if (link.href.includes("#")) {
+                  event.preventDefault();
+                  window.location.assign(link.href);
+                }
+              }}
+              className="block cursor-pointer px-3 py-2 text-sm text-white hover:bg-white/10"
+            >
+              {link.label}
+            </a>
+          ))}
           <button
             type="button"
             onClick={() => {
               setOpen(false);
               onLogout();
             }}
-            className="block w-full px-3 py-2 text-left text-sm text-white hover:bg-white/10"
+            className="block w-full cursor-pointer px-3 py-2 text-left text-sm text-white hover:bg-white/10"
           >
             Log out
           </button>
@@ -535,69 +523,103 @@ function AccountMenu({ email, onLogout }) {
   );
 }
 
-function TemplateFilters({
-  templates,
-  currentId,
-  categoryFilter,
-  onCategoryFilter,
-  disabled,
-  onTemplate,
-}) {
-  const categories = [];
+function IconAction({ label, className, children, href, onClick, disabled, newTab }) {
+  const classes = `flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-default ${className}`;
+  if (newTab) {
+    return (
+      <Link href={href} target="_blank" aria-label={label} className={classes}>
+        {children}
+      </Link>
+    );
+  }
+  if (href) {
+    return (
+      <a href={href} aria-label={label} onClick={onClick} className={classes}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} aria-label={label} className={classes}>
+      {children}
+    </button>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+      <path d="M12 5C7.2 5 3.1 7.8 1.4 12c1.7 4.2 5.8 7 10.6 7s8.9-2.8 10.6-7C20.9 7.8 16.8 5 12 5Zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4Z" />
+      <circle cx="12" cy="12" r="2.1" className="fill-[#041018]" />
+    </svg>
+  );
+}
+
+function UpgradeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M12 16V5" strokeLinecap="round" />
+      <path d="m7 10 5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 19h14" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function LiveIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M6.4 6.6a7.8 7.8 0 0 0 0 10.8l-1.5 1.4a9.8 9.8 0 0 1 0-13.6l1.5 1.4Zm11.2 0 1.5-1.4a9.8 9.8 0 0 1 0 13.6l-1.5-1.4a7.8 7.8 0 0 0 0-10.8Z" />
+    </svg>
+  );
+}
+
+function OfflineIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d="M12 3.5v7" strokeLinecap="round" />
+      <path d="M7.2 6.4a7 7 0 1 0 9.6 0" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function TemplateSelect({ templates, currentId, disabled, onTemplate }) {
+  const groups = [];
   for (const template of templates) {
     const id = template.category || "general";
-    if (!categories.some((category) => category.id === id)) {
-      categories.push({ id, label: template.categoryLabel || "General" });
+    let group = groups.find((item) => item.id === id);
+    if (!group) {
+      group = { id, label: template.categoryLabel || "General", items: [] };
+      groups.push(group);
     }
+    group.items.push(template);
   }
-  const current = templates.find((template) => template.id === currentId);
-  const selectedCategory = categoryFilter ?? current?.category ?? "all";
-  const visible =
-    selectedCategory === "all"
-      ? templates
-      : templates.filter((template) => (template.category || "general") === selectedCategory);
-  const value = visible.some((template) => template.id === currentId) ? currentId : "";
-  const selectClass =
-    "rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 outline-none ring-cyan-400/30 focus:ring-2 disabled:opacity-60";
+  const known = templates.some((template) => template.id === currentId);
 
   return (
-    <>
-      <label className="flex items-center gap-2 text-xs text-zinc-600">
-        <span className="font-semibold tracking-wide uppercase">Category</span>
-        <select
-          disabled={disabled}
-          className={selectClass}
-          value={selectedCategory}
-          onChange={(event) => onCategoryFilter(event.target.value)}
-        >
-          <option value="all">All categories</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2 text-xs text-zinc-600">
-        <span className="font-semibold tracking-wide uppercase">Template</span>
-        <select
-          disabled={disabled}
-          className={selectClass}
-          value={value}
-          onChange={(event) => {
-            if (event.target.value) onTemplate(event.target.value);
-          }}
-        >
-          {value === "" ? <option value="">Choose a template</option> : null}
-          {visible.map((template) => (
-            <option key={template.id} value={template.id} disabled={Boolean(template.locked)}>
-              {template.label}
-              {template.locked ? " · Locked" : ""}
-              {template.dineOs ? " (DineOS)" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-    </>
+    <label className="flex min-w-0 items-center">
+      <select
+        aria-label="Template"
+        disabled={disabled}
+        className="h-9 w-40 cursor-pointer truncate rounded-full border border-white/15 bg-white px-3 text-sm font-medium text-zinc-900 outline-none ring-cyan-400/40 focus:ring-2 disabled:cursor-default disabled:opacity-60 sm:w-52"
+        value={known ? currentId : ""}
+        onChange={(event) => {
+          if (event.target.value) onTemplate(event.target.value);
+        }}
+      >
+        {known ? null : <option value="">Choose a template</option>}
+        {groups.map((group) => (
+          <optgroup key={group.id} label={group.label}>
+            {group.items.map((template) => (
+              <option key={template.id} value={template.id} disabled={Boolean(template.locked)}>
+                {template.label}
+                {template.locked ? " · Locked" : ""}
+                {template.dineOs ? " (DineOS)" : ""}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
   );
 }

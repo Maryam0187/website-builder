@@ -59,13 +59,15 @@ export default function SiteNav({
 
   return (
     <header
-      className={`mx-auto flex ${maxW} flex-wrap items-center justify-between gap-4 px-6 py-5 ${
-        overlay ? "w-full" : ""
-      }`}
+      className={`mx-auto flex ${maxW} items-center justify-between ${
+        editMode ? "gap-3 px-4 py-3" : "flex-wrap gap-4 px-6 py-5"
+      } ${overlay ? "w-full" : ""}`}
     >
-      <div>
+      <div className="shrink-0">
         <p
-          className={`font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight ${
+          className={`font-[family-name:var(--font-display)] font-semibold tracking-tight ${
+            editMode ? "text-xl" : "text-2xl"
+          } ${
             editMode
               ? "cursor-pointer outline outline-2 outline-transparent transition hover:outline-white/50 rounded-sm"
               : ""
@@ -90,13 +92,18 @@ export default function SiteNav({
         ) : null}
       </div>
 
-      <nav className="flex flex-wrap items-center gap-4" aria-label="Site pages">
+      <nav
+        className={`flex items-center ${
+          editMode ? "min-w-0 flex-nowrap gap-3 overflow-x-auto" : "flex-wrap gap-4"
+        }`}
+        aria-label="Site pages"
+      >
         {nav.map((item) =>
           editMode ? (
             <button
               key={item.pageId}
               type="button"
-              className={linkClass(item.pageId)}
+              className={`${linkClass(item.pageId)} shrink-0`}
               style={{ color: linkColor }}
               onClick={() => onPageChange?.(item.pageId)}
             >
