@@ -60,7 +60,7 @@ export default function SiteNav({
   return (
     <header
       className={`mx-auto flex ${maxW} items-center justify-between ${
-        editMode ? "gap-3 px-4 py-3" : "flex-wrap gap-4 px-6 py-5"
+        editMode ? "gap-3 px-4 py-3" : "gap-4 px-6 py-5"
       } ${overlay ? "w-full" : ""}`}
     >
       <div className="shrink-0">
@@ -93,9 +93,7 @@ export default function SiteNav({
       </div>
 
       <nav
-        className={`flex items-center ${
-          editMode ? "min-w-0 flex-nowrap gap-3 overflow-x-auto" : "flex-wrap gap-4"
-        }`}
+        className="flex min-w-0 flex-nowrap items-center gap-4 overflow-x-auto"
         aria-label="Site pages"
       >
         {nav.map((item) =>
@@ -113,7 +111,7 @@ export default function SiteNav({
             <Link
               key={item.pageId}
               href={hrefFor(item.pageId)}
-              className={linkClass(item.pageId)}
+              className={`${linkClass(item.pageId)} shrink-0`}
               style={{ color: linkColor }}
             >
               {item.label}
@@ -124,7 +122,7 @@ export default function SiteNav({
           <button
             type="button"
             onClick={onCartClick}
-            className="rounded-full px-3 py-1.5 text-sm font-semibold text-white"
+            className="shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold text-white"
             style={{ background: theme.primary }}
             title="Cart & checkout — contact us to enable"
           >
