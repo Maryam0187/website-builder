@@ -63,7 +63,7 @@ export async function POST(request) {
         break;
       }
       case "payment_intent.succeeded": {
-        // PaymentIntent succeeded - one-time payment completed (e.g., extra site slot)
+        // PaymentIntent succeeded - one-time add-on payment completed
         console.log("PaymentIntent succeeded:", event.data.object.id);
         break;
       }

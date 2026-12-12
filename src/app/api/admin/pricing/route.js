@@ -12,31 +12,22 @@ import {
   setBillingRegionEnabled,
 } from "@/lib/billing-regions";
 import Stripe from "stripe";
+import { ensureStripeRecurringPrice } from "@/lib/stripe-catalog";
 
 const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 
 async function syncCopiedStripePrices(plan) {
   if (!stripe) return null;
 
-  async function replacePrice(name, cents, type, oldId) {
-    if (!(cents > 0)) {
-      if (oldId) await stripe.prices.update(oldId, { active: false });
-      return null;
-    }
-    const product = await stripe.products.create({
+  async function replacePrice(name, cents, type, oldId, changed) {
+    if (!changed && oldId && cents > 0) return oldId;
+    const result = await ensureStripeRecurringPrice(stripe, {
+      catalogKey: `${plan.regionId}:${plan.planId}:${type}`,
       name,
-      metadata: {
-        region: plan.regionId,
-        planId: plan.planId,
-        type,
-        configId: plan.configId ? String(plan.configId) : "",
-      },
-    });
-    const price = await stripe.prices.create({
+      cents,
       currency: "usd",
-      unit_amount: cents,
-      recurring: { interval: "month" },
-      product: product.id,
+      interval: "month",
+      existingPriceId: oldId,
       metadata: {
         region: plan.regionId,
         planId: plan.planId,
@@ -44,27 +35,26 @@ async function syncCopiedStripePrices(plan) {
         configId: plan.configId ? String(plan.configId) : "",
       },
     });
-    if (oldId && oldId !== price.id) {
-      await stripe.prices.update(oldId, { active: false });
-    }
-    return price.id;
+    return result.priceId;
   }
 
   const next = {};
-  if (plan.active && plan.firstChanged) {
+  if (plan.active && plan.firstSiteCents > 0 && (plan.firstChanged || !plan.oldFirst)) {
     next.first = await replacePrice(
       `${plan.planId.toUpperCase()} Plan - First Site (${plan.regionId.toUpperCase()})`,
       plan.firstSiteCents,
       "first_site",
-      plan.oldFirst
+      plan.oldFirst,
+      plan.firstChanged
     );
   }
-  if (plan.active && plan.extraChanged) {
+  if (plan.active && plan.extraSiteCents > 0 && (plan.extraChanged || !plan.oldExtra)) {
     next.extra = await replacePrice(
       `${plan.planId.toUpperCase()} Plan - Additional Site (${plan.regionId.toUpperCase()})`,
       plan.extraSiteCents,
       "extra_site",
-      plan.oldExtra
+      plan.oldExtra,
+      plan.extraChanged
     );
   }
   return next;
@@ -193,47 +183,44 @@ export async function POST(request) {
     let stripeExtraSitePriceId = oldConfig.stripe_extra_site_price_id;
     
     let stripeWarning = null;
-    if (stripe && String(currency || "").toLowerCase() === "usd" && active) {
+    const priceRegion = oldConfig.region;
+    const pricePlanId = oldConfig.plan_id;
+    const firstChanged = Number(oldConfig.first_site_cents) !== Number(firstSiteCents);
+    const extraChanged = Number(oldConfig.extra_site_cents) !== Number(extraSiteCents);
+    if (stripe && String(currency || oldConfig.currency || "").toLowerCase() === "usd" && active) {
       try {
-        async function createRecurringPrice(name, cents, type, interval) {
-          const product = await stripe.products.create({
+        async function reuseOrReplacePrice(name, cents, type, oldId, changed) {
+          if (!changed && oldId && cents > 0) return oldId;
+          const result = await ensureStripeRecurringPrice(stripe, {
+            catalogKey: `${priceRegion}:${pricePlanId}:${type}`,
             name,
-            metadata: { region, planId, type, configId: String(id) },
-          });
-          const price = await stripe.prices.create({
+            cents,
             currency: "usd",
-            unit_amount: cents,
-            recurring: { interval },
-            product: product.id,
-            metadata: { region, planId, type, configId: String(id) },
+            interval: "month",
+            existingPriceId: oldId,
+            metadata: { region: priceRegion, planId: pricePlanId, type, configId: String(id) },
           });
-          return price.id;
+          return result.priceId;
         }
 
-        if (firstSiteCents > 0) {
-          const nextId = await createRecurringPrice(
-            `${planId.toUpperCase()} Plan - First Site (${region.toUpperCase()})`,
+        if (firstSiteCents > 0 && (firstChanged || !oldConfig.stripe_first_site_price_id)) {
+          stripeFirstSitePriceId = await reuseOrReplacePrice(
+            `${String(pricePlanId).toUpperCase()} Plan - First Site (${String(priceRegion).toUpperCase()})`,
             firstSiteCents,
             "first_site",
-            "month"
+            oldConfig.stripe_first_site_price_id,
+            firstChanged
           );
-          if (oldConfig.stripe_first_site_price_id && oldConfig.stripe_first_site_price_id !== nextId) {
-            await stripe.prices.update(oldConfig.stripe_first_site_price_id, { active: false });
-          }
-          stripeFirstSitePriceId = nextId;
         }
 
-        if (extraSiteCents > 0) {
-          const nextId = await createRecurringPrice(
-            `${planId.toUpperCase()} Plan - Additional Site (${region.toUpperCase()})`,
+        if (extraSiteCents > 0 && (extraChanged || !oldConfig.stripe_extra_site_price_id)) {
+          stripeExtraSitePriceId = await reuseOrReplacePrice(
+            `${String(pricePlanId).toUpperCase()} Plan - Additional Site (${String(priceRegion).toUpperCase()})`,
             extraSiteCents,
             "extra_site",
-            "month"
+            oldConfig.stripe_extra_site_price_id,
+            extraChanged
           );
-          if (oldConfig.stripe_extra_site_price_id && oldConfig.stripe_extra_site_price_id !== nextId) {
-            await stripe.prices.update(oldConfig.stripe_extra_site_price_id, { active: false });
-          }
-          stripeExtraSitePriceId = nextId;
         }
       } catch (stripeError) {
         console.error("Stripe price creation failed:", stripeError);

@@ -722,33 +722,82 @@ export async function fetchCardOnFile(user) {
   }
 }
 
-/** Stripe subscription quantity = max(1, live sites) while subscribed. */
+function websitePlanId(site, user, sites) {
+  const raw = String(site?.planId || "free").toLowerCase();
+  const sitePlanId = raw === "live" ? "custom" : raw;
+  const oldestId = oldestSiteId(sites);
+  const inheritsAccount =
+    (!sitePlanId || sitePlanId === "free") && oldestId != null && Number(oldestId) === Number(site?.id);
+  if (inheritsAccount) return normalizePlanId(user?.planId || "free");
+  return normalizePlanId(sitePlanId || "free");
+}
+
+/** Stripe subscription quantity follows live websites, and never drops a website already billed monthly. */
 export async function syncStripeLiveQuantity(userId) {
   if (!isStripeConfigured()) return null;
   const user = await getUserById(userId);
   if (!user?.stripeSubscriptionId) return null;
   if (!isSubscriptionActive(user)) return null;
 
-  const liveCount = await countLiveSitesByOwner(userId);
-  const quantity = Math.max(1, liveCount);
-
   const stripe = getStripe();
   const sub = await stripe.subscriptions.retrieve(user.stripeSubscriptionId);
-  const itemId = sub.items?.data?.[0]?.id;
-  if (!itemId) return null;
+  const items = sub.items?.data || [];
+  if (!items.length) return null;
+
+  const sites = await listSitesByOwner(userId);
+  const liveCount = sites.filter((site) => isSiteLive(site)).length;
+  const managed = items.some((item) => item.metadata?.paidQuantity || item.metadata?.planId);
+
+  if (!managed) {
+    const quantity = Math.max(1, liveCount);
+    const itemId = items[0].id;
+    await stripe.subscriptions.update(user.stripeSubscriptionId, {
+      items: [{ id: itemId, quantity }],
+      proration_behavior: "create_prorations",
+      metadata: {
+        ...(sub.metadata || {}),
+        userId: String(user.id),
+        planId: user.planId || DEFAULT_PLAN_ID,
+        liveQuantity: String(quantity),
+      },
+    });
+    return { quantity, liveCount };
+  }
+
+  const liveByPlan = {};
+  for (const site of sites) {
+    if (!isSiteLive(site)) continue;
+    const planId = websitePlanId(site, user, sites);
+    liveByPlan[planId] = (liveByPlan[planId] || 0) + 1;
+  }
+
+  const itemUpdates = items.map((item) => {
+    const planId = item.metadata?.planId || normalizePlanId(user.planId || DEFAULT_PLAN_ID);
+    const paid = Math.max(0, Number(item.metadata?.paidQuantity || 0));
+    const quantity = Math.max(paid, liveByPlan[planId] || 0, 1);
+    return {
+      id: item.id,
+      quantity,
+      metadata: {
+        ...(item.metadata || {}),
+        planId,
+        paidQuantity: String(Math.max(paid, quantity)),
+      },
+    };
+  });
 
   await stripe.subscriptions.update(user.stripeSubscriptionId, {
-    items: [{ id: itemId, quantity }],
+    items: itemUpdates,
     proration_behavior: "create_prorations",
     metadata: {
       ...(sub.metadata || {}),
       userId: String(user.id),
       planId: user.planId || DEFAULT_PLAN_ID,
-      liveQuantity: String(quantity),
+      liveQuantity: String(liveCount),
     },
   });
 
-  return { quantity, liveCount };
+  return { quantity: itemUpdates.reduce((sum, item) => sum + item.quantity, 0), liveCount };
 }
 
 /**
@@ -1305,22 +1354,39 @@ async function getUsableStripeSubscription(user) {
   }
 }
 
+async function recurringPriceIdForPlan(stripe, plan, quoted) {
+  const { resolveRecurringPlanPrice } = await import("./stripe-catalog");
+  const priceId = await resolveRecurringPlanPrice(stripe, {
+    region: "usa",
+    planId: plan.id,
+    planName: plan.name,
+    description: plan.description,
+    cents: quoted.originalAmount ?? plan.priceCents,
+    currency: quoted.currency || BILLING_CURRENCY,
+    interval: quoted.interval === "yearly" ? "year" : "month",
+    existingPriceId: quoted.stripePriceId,
+    productPriceId: quoted.anchorPriceId,
+  });
+  if (!priceId) throw new Error("This plan has no Stripe price");
+  return priceId;
+}
+
 async function replaceSubscriptionPrice(stripe, sub, plan, quantity, userId) {
   const itemId = sub.items?.data?.[0]?.id;
   if (!itemId) throw new Error("Could not find your Stripe subscription item");
 
-  const price = await stripe.prices.create({
-    currency: BILLING_CURRENCY,
-    unit_amount: plan.priceCents,
-    recurring: { interval: "month" },
-    product_data: {
-      name: `Easy Website — ${plan.name}`,
-      metadata: { planId: plan.id },
-    },
+  const { quotePlanCharge } = await import("./checkout-quote");
+  const quoted = await quotePlanCharge({
+    region: "usa",
+    planId: plan.id,
+    billingInterval: "monthly",
+    fallbackCents: plan.priceCents,
+    userId,
   });
+  const priceId = await recurringPriceIdForPlan(stripe, plan, quoted);
 
   return stripe.subscriptions.update(sub.id, {
-    items: [{ id: itemId, price: price.id, quantity }],
+    items: [{ id: itemId, price: priceId, quantity }],
     proration_behavior: "none",
     cancel_at_period_end: false,
     metadata: {
@@ -1660,7 +1726,7 @@ export async function createStripeCheckout(userId, planId = "starter", { returnT
   if (quoted.discount && !quoted.stripeCouponId) {
     throw new Error("Could not apply the discount in Stripe. Try again.");
   }
-  const period = quoted.interval === "yearly" ? "year" : "month";
+  const priceId = await recurringPriceIdForPlan(stripe, plan, quoted);
 
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
@@ -1675,17 +1741,7 @@ export async function createStripeCheckout(userId, planId = "starter", { returnT
     line_items: [
       {
         quantity,
-        price_data: {
-          currency: quoted.currency || BILLING_CURRENCY,
-          unit_amount: quoted.originalAmount,
-          recurring: { interval: period },
-          product_data: {
-            name: `Easy Website — ${plan.name}`,
-            description: `${plan.description} Qty = live websites (min 1).`,
-            // SaaS / electronically supplied services
-            tax_code: "txcd_10103001",
-          },
-        },
+        price: priceId,
       },
     ],
     metadata: {
@@ -1799,28 +1855,33 @@ export async function buyExtraSiteSlot(userId, slotPlanId, { returnTo, billingIn
     await updateUserBilling(user.id, { stripeCustomerId: customerId });
   }
 
+  const priceId = await recurringPriceIdForPlan(stripe, plan, quoted);
+
   const session = await stripe.checkout.sessions.create({
-    mode: "payment",
+    mode: "subscription",
     customer: customerId,
     client_reference_id: String(user.id),
     success_url: urls.success_url,
     cancel_url: urls.cancel_url,
     managed_payments: { enabled: false },
     ...cardOnlyCheckoutParams(),
+    discounts: quoted.stripeCouponId ? [{ coupon: quoted.stripeCouponId }] : undefined,
     line_items: [
       {
         quantity: 1,
-        price_data: {
-          currency: quoted.currency || BILLING_CURRENCY,
-          unit_amount: quoted.finalAmount,
-          product_data: {
-            name: `${plan.name} website`,
-            description: `Another website on the ${plan.name} plan, billed at the full plan price.`,
-            tax_code: "txcd_10103001",
-          },
-        },
+        price: priceId,
       },
     ],
+    subscription_data: {
+      metadata: {
+        userId: String(user.id),
+        planId: plan.id,
+        slotPlanId: plan.id,
+        addonId: "site_plus_1",
+        kind: "addon",
+        billingInterval: quoted.interval,
+      },
+    },
     metadata: {
       userId: String(user.id),
       addonId: "site_plus_1",
@@ -1846,12 +1907,12 @@ export async function createStripeAddonCheckout(userId, addonId, { returnTo } = 
   if (!addon || !PUBLIC_ADDON_IDS.includes(addon.id)) throw new Error("Unknown add-on");
 
   if (addon.id === "site_plus_1") {
-    const slots = Math.min(MAX_SITE_SLOTS, Math.max(1, Number(user.siteSlots) || 1));
-    if (slots >= MAX_SITE_SLOTS) {
-      throw new Error(
-        "You already unlocked one extra website. Create it from Profile, or it is already in use.",
-      );
-    }
+    const result = await buyExtraSiteSlot(userId, null, { returnTo });
+    return {
+      ...result,
+      invoice: null,
+      addon: listAddons().find((item) => item.id === addon.id),
+    };
   } else {
     const paid = await listPaidAddonIds(user.id);
     if (paid.includes(addon.id)) {
@@ -1874,6 +1935,17 @@ export async function createStripeAddonCheckout(userId, addonId, { returnTo } = 
     await updateUserBilling(user.id, { stripeCustomerId: customerId });
   }
 
+  const { ensureStripeOneTimePrice } = await import("./stripe-catalog");
+  const addonPrice = await ensureStripeOneTimePrice(stripe, {
+    catalogKey: `addon:${addon.id}`,
+    name: `Easy Website — ${addon.name}`,
+    description: addon.description,
+    cents: addon.priceCents,
+    currency: BILLING_CURRENCY,
+    metadata: { addonId: addon.id },
+  });
+  if (!addonPrice.priceId) throw new Error("This add-on has no Stripe price");
+
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     customer: customerId,
@@ -1885,15 +1957,7 @@ export async function createStripeAddonCheckout(userId, addonId, { returnTo } = 
     line_items: [
       {
         quantity: 1,
-        price_data: {
-          currency: BILLING_CURRENCY,
-          unit_amount: addon.priceCents,
-          product_data: {
-            name: `Easy Website — ${addon.name}`,
-            description: addon.description,
-            tax_code: "txcd_10103001",
-          },
-        },
+        price: addonPrice.priceId,
       },
     ],
     metadata: {
@@ -1997,10 +2061,86 @@ export async function applyAddonCheckoutSession(session) {
     }
   }
 
+  if (addon.id === "site_plus_1" && session.subscription) {
+    await keepExtraWebsiteOnSubscription(userId, session);
+  }
+
   return {
     user: publicUser(await getUserById(userId)),
     invoice: paidInvoice,
   };
+}
+
+/** Checkout for another website starts a subscription. Fold it into the account subscription so it renews monthly with the plan. */
+async function keepExtraWebsiteOnSubscription(userId, session) {
+  const stripe = getStripe();
+  let created = session.subscription;
+  if (typeof created === "string") {
+    created = await stripe.subscriptions.retrieve(created, { expand: ["items.data"] });
+  }
+  if (!created?.id || created.status === "canceled") return;
+
+  const user = await getUserById(userId);
+  const existingId = user?.stripeSubscriptionId || "";
+  const price = created.items?.data?.[0]?.price;
+  const priceId = typeof price === "string" ? price : price?.id;
+  const planId = session.metadata?.slotPlanId || session.metadata?.planId || user?.planId || "";
+
+  if (!existingId || existingId === created.id) {
+    const item = created.items?.data?.[0];
+    if (item?.id) {
+      await stripe.subscriptionItems.update(item.id, {
+        metadata: {
+          ...(item.metadata || {}),
+          planId,
+          paidQuantity: String(item.quantity || 1),
+        },
+      });
+    }
+    const billingUpdate = {
+      subscriptionStatus: "active",
+      stripeCustomerId: typeof session.customer === "string" ? session.customer : user?.stripeCustomerId,
+      stripeSubscriptionId: created.id,
+    };
+    if (normalizePlanId(user?.planId || "free") === "free" && planId) billingUpdate.planId = planId;
+    await updateUserBilling(userId, billingUpdate);
+    return;
+  }
+
+  if (priceId) {
+    const existing = await stripe.subscriptions.retrieve(existingId);
+    const match = (existing.items?.data || []).find((item) => (item.price?.id || item.price) === priceId);
+    if (match) {
+      const nextQty = Number(match.quantity || 1) + Number(created.items?.data?.[0]?.quantity || 1);
+      await stripe.subscriptions.update(existingId, {
+        items: [{
+          id: match.id,
+          quantity: nextQty,
+          metadata: {
+            ...(match.metadata || {}),
+            planId,
+            paidQuantity: String(nextQty),
+          },
+        }],
+        proration_behavior: "none",
+      });
+    } else {
+      await stripe.subscriptions.update(existingId, {
+        items: [{
+          price: priceId,
+          quantity: 1,
+          metadata: { planId, paidQuantity: "1" },
+        }],
+        proration_behavior: "none",
+      });
+    }
+  }
+
+  try {
+    await stripe.subscriptions.cancel(created.id, { prorate: false, invoice_now: false });
+  } catch (err) {
+    console.warn("Could not cancel the extra-website checkout subscription:", err.message);
+  }
 }
 
 export async function applyCheckoutSession(session) {
@@ -2290,24 +2430,11 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
   if (quoted.discount && !quoted.stripeCouponId) {
     throw new Error("Could not apply the discount in Stripe. Try again.");
   }
-  const period = quoted.interval === "yearly" ? "year" : "month";
-
-  const product = await stripe.products.create({
-    name: `Easy Website — ${plan.name}`,
-    metadata: { planId: plan.id },
-  });
-
-  const price = await stripe.prices.create({
-    currency: quoted.currency || BILLING_CURRENCY,
-    unit_amount: quoted.originalAmount,
-    recurring: { interval: period },
-    product: product.id,
-    metadata: { planId: plan.id, billingInterval: quoted.interval },
-  });
+  const priceId = await recurringPriceIdForPlan(stripe, plan, quoted);
 
   const subscription = await stripe.subscriptions.create({
     customer: customerId,
-    items: [{ price: price.id, quantity }],
+    items: [{ price: priceId, quantity }],
     discounts: quoted.stripeCouponId ? [{ coupon: quoted.stripeCouponId }] : undefined,
     default_payment_method: pmId,
     payment_behavior: "default_incomplete",
@@ -2368,7 +2495,88 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
   };
 }
 
-/** Add one website on a chosen plan, charging the full plan price on the saved card. */
+/** Add one website onto the monthly (or yearly) subscription at that plan's recurring price. */
+async function addMonthlyWebsiteCharge(stripe, user, plan, quoted, paymentMethodId) {
+  const priceId = await recurringPriceIdForPlan(stripe, plan, quoted);
+  const existing = await getUsableStripeSubscription(user);
+
+  if (!existing) {
+    const subscription = await stripe.subscriptions.create({
+      customer: user.stripeCustomerId,
+      items: [{
+        price: priceId,
+        quantity: 1,
+        metadata: { planId: plan.id, paidQuantity: "1" },
+      }],
+      default_payment_method: paymentMethodId,
+      payment_behavior: "error_if_incomplete",
+      discounts: quoted.stripeCouponId ? [{ coupon: quoted.stripeCouponId }] : undefined,
+      metadata: {
+        userId: String(user.id),
+        planId: plan.id,
+        slotPlanId: plan.id,
+        addonId: "site_plus_1",
+        kind: "addon",
+        billingInterval: quoted.interval,
+      },
+    });
+    const billingUpdate = {
+      subscriptionStatus: "active",
+      stripeCustomerId: user.stripeCustomerId,
+      stripeSubscriptionId: subscription.id,
+    };
+    if (normalizePlanId(user.planId || "free") === "free") billingUpdate.planId = plan.id;
+    await updateUserBilling(user.id, billingUpdate);
+    return subscription;
+  }
+
+  const items = existing.items?.data || [];
+  const match = items.find((item) => (item.price?.id || item.price) === priceId);
+  if (match) {
+    const nextQty = Number(match.quantity || 1) + 1;
+    return stripe.subscriptions.update(existing.id, {
+      items: [{
+        id: match.id,
+        quantity: nextQty,
+        metadata: {
+          ...(match.metadata || {}),
+          planId: plan.id,
+          paidQuantity: String(nextQty),
+        },
+      }],
+      proration_behavior: "always_invoice",
+      metadata: {
+        ...(existing.metadata || {}),
+        userId: String(user.id),
+      },
+    });
+  }
+
+  return stripe.subscriptions.update(existing.id, {
+    items: [
+      ...items.map((item) => ({
+        id: item.id,
+        metadata: {
+          ...(item.metadata || {}),
+          planId: item.metadata?.planId || normalizePlanId(user.planId || plan.id),
+          paidQuantity: item.metadata?.paidQuantity || String(item.quantity || 1),
+        },
+      })),
+      {
+        price: priceId,
+        quantity: 1,
+        metadata: { planId: plan.id, paidQuantity: "1" },
+      },
+    ],
+    proration_behavior: "always_invoice",
+    metadata: {
+      ...(existing.metadata || {}),
+      userId: String(user.id),
+    },
+  });
+}
+
+/** Add one website on a chosen plan, billed monthly at that plan's price on the saved card. */
 export async function buyExtraSiteSlotOnSite(userId, slotPlanId, { billingInterval } = {}) {
   const user = await getUserById(userId);
   if (!user) throw new Error("User not found");
@@ -2418,24 +2626,7 @@ export async function buyExtraSiteSlotOnSite(userId, slotPlanId, { billingInterv
   });
   const slotLabel = `${plan.name} website · ${priceLabel}`;
 
-  const paymentIntent = await stripe.paymentIntents.create({
-    amount: quoted.finalAmount,
-    currency: quoted.currency || BILLING_CURRENCY,
-    customer: customerId,
-    payment_method: pmId,
-    off_session: true,
-    confirm: true,
-    description: `${plan.name} website`,
-    metadata: {
-      userId: String(user.id),
-      addonId: "site_plus_1",
-      slotPlanId: plan.id,
-    },
-  });
-
-  if (paymentIntent.status !== "succeeded") {
-    throw new Error("Payment did not complete. Check your card or try again.");
-  }
+  await addMonthlyWebsiteCharge(stripe, user, plan, quoted, pmId);
 
   const invoice = await createInvoice(userId, {
     addonId: "site_plus_1",
@@ -2447,7 +2638,6 @@ export async function buyExtraSiteSlotOnSite(userId, slotPlanId, { billingInterv
   const result = await grantAddonPurchase(invoice.id);
 
   return {
-    paymentIntent,
     user: result.user,
     invoice: result.invoice,
     slotPlanId: plan.id,

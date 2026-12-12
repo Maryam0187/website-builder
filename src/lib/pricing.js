@@ -228,7 +228,7 @@ export async function getRegionPricingAsync(regionId, planId, billingInterval = 
         extraSite: isYearly ? yearlyCents(dbPricing.extraSite) : dbPricing.extraSite,
         currency: dbPricing.currency,
         active: dbPricing.active,
-        stripePriceIds: isYearly ? null : dbPricing.stripePriceIds,
+        stripePriceIds: isYearly ? dbPricing.stripePriceIdsYearly : dbPricing.stripePriceIds,
       };
     }
   } catch (error) {
@@ -349,6 +349,6 @@ export function getStripePriceId(regionId, planId, isExtraSite = false) {
   }
   
   // For now, all Stripe regions use USD prices
-  // Return null so billing logic uses existing plan.stripePriceId or creates with price_data
+  // Stored Stripe Price ids live on pricing_configs. Checkout reuses those.
   return null;
 }

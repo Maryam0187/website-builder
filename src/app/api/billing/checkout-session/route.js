@@ -84,37 +84,20 @@ export async function POST(request) {
     const amount = quoted.originalAmount;
     const priceCurrency = quoted.currency || "usd";
     const period = quoted.interval === "yearly" ? "year" : "month";
-    let priceId = quoted.stripePriceId;
-
-    // If no stored Price ID, create Product and Price on-demand
+    const { resolveRecurringPlanPrice } = await import("@/lib/stripe-catalog");
+    const priceId = await resolveRecurringPlanPrice(stripe, {
+      region: "usa",
+      planId: plan.id,
+      planName: plan.name,
+      description: plan.description,
+      cents: amount,
+      currency: priceCurrency,
+      interval: period,
+      existingPriceId: quoted.stripePriceId,
+      productPriceId: quoted.anchorPriceId,
+    });
     if (!priceId) {
-      const productName = `Easy Website — ${plan.name}`;
-      
-      // Create Product first
-      const product = await stripe.products.create({
-        name: productName,
-        description: plan.description,
-        tax_code: "txcd_10103001",
-        metadata: { 
-          planId: plan.id,
-          mode: "first"
-        },
-      });
-
-      // Create Price with Product ID (NOT product_data)
-      const price = await stripe.prices.create({
-        currency: priceCurrency,
-        unit_amount: amount,
-        recurring: { interval: period },
-        product: product.id,
-        metadata: {
-          planId: plan.id,
-          mode: "first",
-          billingInterval: quoted.interval,
-        },
-      });
-
-      priceId = price.id;
+      return NextResponse.json({ error: "This plan has no Stripe price" }, { status: 400 });
     }
 
     if (body.replaceSubscriptionId) {
