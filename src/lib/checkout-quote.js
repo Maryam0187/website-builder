@@ -37,8 +37,12 @@ export async function quotePlanCharge({
   if (quote.discount && currency === "usd") {
     stripeCouponId = await ensureStripeCoupon(quote.discount, interval);
   }
-  const priceIds = interval === "yearly" ? null : row?.stripePriceIds;
+  const monthlyIds = row?.stripePriceIds;
+  const yearlyIds = row?.stripePriceIdsYearly;
+  const priceIds = interval === "yearly" ? yearlyIds : monthlyIds;
   const stripePriceId = kind === "extra" ? priceIds?.extra || null : priceIds?.first || null;
+  const otherIds = interval === "yearly" ? monthlyIds : yearlyIds;
+  const anchorPriceId = stripePriceId || (kind === "extra" ? otherIds?.extra : otherIds?.first) || null;
   return {
     interval,
     originalAmount: original,
@@ -49,5 +53,6 @@ export async function quotePlanCharge({
     couponError: quote.couponError,
     stripeCouponId,
     stripePriceId,
+    anchorPriceId,
   };
 }

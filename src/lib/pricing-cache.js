@@ -80,6 +80,25 @@ export function invalidatePricingCache() {
   cacheTimestamp = 0;
 }
 
+const STRIPE_PRICE_COLUMNS = {
+  first_site_month: "stripe_first_site_price_id",
+  extra_site_month: "stripe_extra_site_price_id",
+  first_site_year: "stripe_first_site_price_id_yearly",
+  extra_site_year: "stripe_extra_site_price_id_yearly",
+};
+
+/** Remember the Stripe Price id for a plan so the next checkout reuses it. */
+export async function saveStripePriceId({ region, planId, type = "first_site", interval = "month", priceId }) {
+  const period = interval === "year" || interval === "yearly" ? "year" : "month";
+  const column = STRIPE_PRICE_COLUMNS[`${type}_${period}`];
+  if (!column || !priceId || !region || !planId) return;
+  await query(
+    `UPDATE pricing_configs SET ${column} = $1 WHERE region = $2 AND plan_id = $3`,
+    [priceId, region, planId]
+  );
+  invalidatePricingCache();
+}
+
 /**
  * Get all pricing configs with metadata
  */
