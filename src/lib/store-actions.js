@@ -17,6 +17,7 @@ import {
   publicUrlForSubdomain,
 } from "./site-host";
 import { withCartAddonGate } from "./cart-addon";
+import { mediaConfig, repairMediaUrls } from "./media-storage";
 
 export const MAX_SITE_VERSIONS = 5;
 
@@ -119,7 +120,7 @@ function mapSite(row) {
     status: row.status,
     planId: row.plan_id || "free",
     stripeSubscriptionItemId: row.stripe_subscription_item_id || null,
-    content: normalizeSiteContent(content),
+    content: repairMediaUrls(normalizeSiteContent(content), mediaConfig()),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -772,7 +773,7 @@ function mapSiteVersion(row) {
     id: Number(row.id),
     siteId: Number(row.site_id),
     label: row.label || "",
-    content: normalizeSiteContent(content),
+    content: repairMediaUrls(normalizeSiteContent(content), mediaConfig()),
     createdBy: row.created_by == null ? null : Number(row.created_by),
     createdAt: row.created_at,
   };

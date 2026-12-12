@@ -6,9 +6,12 @@ import { imageUploadError } from "../src/lib/image-rules.js";
 import {
   detectImageType,
   localMediaUrl,
+  mediaApiEndpoint,
   mediaObjectKey,
   mediaPublicUrl,
+  mediaStoredKey,
   putLocalMediaObject,
+  repairMediaUrl,
   shouldStoreMediaLocally,
 } from "../src/lib/media-storage.js";
 
@@ -44,8 +47,29 @@ describe("media storage", () => {
       "sites/12/images/abc.png",
     );
     assert.equal(
-      mediaPublicUrl("https://pub.r2.dev/", "sites/12/profile/abc.jpg"),
-      "https://pub.r2.dev/sites/12/profile/abc.jpg",
+      mediaPublicUrl("https://pub.r2.dev/", "sites/12/profile/abc.jpg", "builderimage"),
+      "https://pub.r2.dev/builderimage/sites/12/profile/abc.jpg",
+    );
+    const endpoint = "https://account.r2.cloudflarestorage.com/builderimage";
+    assert.equal(mediaApiEndpoint(endpoint, "builderimage"), "https://account.r2.cloudflarestorage.com");
+    assert.equal(
+      mediaApiEndpoint("https://account.r2.cloudflarestorage.com", "builderimage"),
+      "https://account.r2.cloudflarestorage.com",
+    );
+    assert.equal(
+      mediaStoredKey("builderimage", "sites/1/profile/abc.jpg"),
+      "builderimage/sites/1/profile/abc.jpg",
+    );
+    assert.equal(
+      mediaStoredKey("builderimage", "builderimage/sites/1/profile/abc.jpg"),
+      "builderimage/sites/1/profile/abc.jpg",
+    );
+    assert.equal(
+      repairMediaUrl("https://pub.r2.dev/sites/1/profile/abc.jpg", {
+        bucket: "builderimage",
+        publicUrl: "https://pub.r2.dev",
+      }),
+      "https://pub.r2.dev/builderimage/sites/1/profile/abc.jpg",
     );
   });
 
