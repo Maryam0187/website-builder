@@ -131,6 +131,10 @@ const editFlow = [
     label: "Save & go live",
     detail: "Save changes when you’re happy — your site stays under your control.",
   },
+  {
+    label: "Live in a second",
+    detail: "Make a change in the editor, hit save, and your live site updates instantly.",
+  },
 ];
 
 function BrowserChrome({ children, title = "yoursite.technonaire.com/edit" }) {
@@ -249,13 +253,20 @@ function EditPathVisual() {
                 Cancel
               </div>
             </div>
+            <p className="flex items-center justify-center gap-2 text-xs font-semibold text-cyan-200">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-300" />
+              </span>
+              Saved. Live in a second.
+            </p>
           </div>
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
           <p className="text-sm font-semibold text-cyan-100">No code. No drag-and-drop maze.</p>
           <p className="mt-1 text-sm leading-6 text-blue-100/80">
-            Click what you want to change. Save. Done.
+            Click what you want to change. Save. Live in a second.
           </p>
         </div>
       </div>
@@ -461,11 +472,13 @@ export default function HomePage() {
             </p>
           </div>
 
-          <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {editFlow.map((item, i) => (
               <li
                 key={item.label}
-                className="home-reveal flex gap-3 rounded-xl border border-white/10 bg-white/5 p-4"
+                className={`home-reveal flex gap-3 rounded-xl border border-white/10 bg-white/5 p-4${
+                  i === editFlow.length - 1 ? " sm:col-span-2 lg:col-span-1" : ""
+                }`}
                 data-reveal
                 style={{ transitionDelay: `${i * 70}ms` }}
               >
