@@ -1,13 +1,22 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { mediaConfig, mediaConfigError, mediaPublicUrl } from "@/lib/media-storage";
+import {
+  mediaApiEndpoint,
+  mediaConfig,
+  mediaConfigError,
+  mediaPublicUrl,
+  mediaStoredKey,
+} from "@/lib/media-storage";
 
 let client;
+let clientEndpoint;
 
 function r2Client(config) {
-  if (!client) {
+  const endpoint = mediaApiEndpoint(config.endpoint, config.bucket);
+  if (!client || clientEndpoint !== endpoint) {
+    clientEndpoint = endpoint;
     client = new S3Client({
       region: "auto",
-      endpoint: config.endpoint,
+      endpoint,
       credentials: {
         accessKeyId: config.accessKeyId,
         secretAccessKey: config.secretAccessKey,
@@ -28,15 +37,16 @@ export async function putMediaObject({ key, body, contentType }) {
     throw error;
   }
 
+  const storedKey = mediaStoredKey(config.bucket, key);
   await r2Client(config).send(
     new PutObjectCommand({
       Bucket: config.bucket,
-      Key: key,
+      Key: storedKey,
       Body: body,
       ContentType: contentType,
       CacheControl: "public, max-age=31536000, immutable",
     }),
   );
 
-  return { url: mediaPublicUrl(config.publicUrl, key), key };
+  return { url: mediaPublicUrl(config.publicUrl, storedKey, config.bucket), key: storedKey };
 }

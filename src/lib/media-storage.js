@@ -9,9 +9,56 @@ export function mediaObjectKey(siteId, ext, { profile = false, id }) {
   return `sites/${Number(siteId)}/${folder}/${id}.${ext}`;
 }
 
-export function mediaPublicUrl(publicBase, key) {
+export function mediaBucketName(bucket) {
+  return String(bucket || "").trim().replace(/^\/+|\/+$/g, "");
+}
+
+/**
+ * The Cloudflare dashboard S3 API value includes `/<bucket>`.
+ * The client endpoint is the account host only.
+ */
+export function mediaApiEndpoint(endpoint, bucket) {
+  const base = String(endpoint || "").trim().replace(/\/+$/, "");
+  const name = mediaBucketName(bucket);
+  if (name && base.endsWith(`/${name}`)) {
+    return base.slice(0, -(name.length + 1));
+  }
+  return base;
+}
+
+/** Object key is `<R2_MEDIA_BUCKET>/<key>`. The public URL uses that same path. */
+export function mediaStoredKey(bucket, key) {
+  const objectKey = String(key || "").replace(/^\/+/, "");
+  const name = mediaBucketName(bucket);
+  if (name && objectKey && !objectKey.startsWith(`${name}/`)) {
+    return `${name}/${objectKey}`;
+  }
+  return objectKey;
+}
+
+export function mediaPublicUrl(publicBase, key, bucket) {
   const base = String(publicBase || "").replace(/\/+$/, "");
-  return `${base}/${key}`;
+  return `${base}/${mediaStoredKey(bucket, key)}`;
+}
+
+export function repairMediaUrl(url, { bucket = "", publicUrl = "" } = {}) {
+  const value = String(url || "");
+  const base = String(publicUrl || "").trim().replace(/\/+$/, "");
+  if (!base || !value.startsWith(`${base}/`)) return value;
+  return mediaPublicUrl(base, value.slice(base.length + 1), bucket);
+}
+
+export function repairMediaUrls(value, config) {
+  if (typeof value === "string") return repairMediaUrl(value, config);
+  if (Array.isArray(value)) return value.map((item) => repairMediaUrls(item, config));
+  if (value && typeof value === "object") {
+    const next = {};
+    for (const [key, item] of Object.entries(value)) {
+      next[key] = repairMediaUrls(item, config);
+    }
+    return next;
+  }
+  return value;
 }
 
 export function mediaConfig() {
