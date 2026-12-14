@@ -20,10 +20,18 @@ import {
   markInvoicePaid,
   subscribeManual,
   syncCheckoutSession,
+  syncStripeSubscriptionForUser,
 } from "@/lib/billing";
 import { isStripeConfigured } from "@/lib/stripe";
 import { countLiveSitesByOwner, countSitesByOwner } from "@/lib/store-actions";
 async function billingForUser(user) {
+  if (user.role === "owner" && isStripeConfigured()) {
+    try {
+      await syncStripeSubscriptionForUser(user.id);
+    } catch (err) {
+      console.warn("Could not sync Stripe subscription:", err.message);
+    }
+  }
   const fresh = publicUser(await getUserById(user.id));
   const sitesUsed = user.role === "owner" ? await countSitesByOwner(user.id) : 0;
   const liveSites = user.role === "owner" ? await countLiveSitesByOwner(user.id) : 0;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
-import { getPlan } from "@/lib/billing";
+import { confirmPaidSubscription, getPlan } from "@/lib/billing";
 
 /**
  * POST /api/billing/verify-payment
@@ -21,10 +21,11 @@ export async function POST(request) {
   try {
     const body = await request.json();
     const paymentIntentId = String(body.paymentIntent || "").trim();
+    const subscriptionId = String(body.subscriptionId || "").trim();
     const planId = String(body.planId || "starter").trim();
     const mode = String(body.mode || "subscribe").trim();
 
-    if (!paymentIntentId) {
+    if (!paymentIntentId && !subscriptionId) {
       return NextResponse.json({ error: "Missing payment intent ID" }, { status: 400 });
     }
 
@@ -35,37 +36,30 @@ export async function POST(request) {
       return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
     }
 
-    // Verify PaymentIntent status
-    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    let paymentIntent = null;
+    if (paymentIntentId) {
+      paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+      if (paymentIntent.status !== "succeeded") {
+        return NextResponse.json(
+          { error: `Payment ${paymentIntent.status}. Please try again.` },
+          { status: 400 }
+        );
+      }
 
-    if (paymentIntent.status !== "succeeded") {
-      return NextResponse.json(
-        { error: `Payment ${paymentIntent.status}. Please try again.` },
-        { status: 400 }
-      );
+      const paymentMethodId = paymentIntent.payment_method;
+      const customerId = paymentIntent.customer;
+      if (customerId && paymentMethodId) {
+        await stripe.customers.update(customerId, {
+          invoice_settings: {
+            default_payment_method: paymentMethodId,
+          },
+        });
+      }
     }
 
-    // Get the payment method used
-    const paymentMethodId = paymentIntent.payment_method;
-    const customerId = paymentIntent.customer;
-
-    if (!customerId || !paymentMethodId) {
-      return NextResponse.json(
-        { error: "Payment details incomplete" },
-        { status: 400 }
-      );
-    }
-
-    // Set this payment method as default for future charges
-    await stripe.customers.update(customerId, {
-      invoice_settings: {
-        default_payment_method: paymentMethodId,
-      },
-    });
-
-    let discountId = Number(paymentIntent.metadata?.discountId);
-    let subscriptionId = paymentIntent.metadata?.subscriptionId || null;
-    if (!discountId) {
+    let discountId = Number(paymentIntent?.metadata?.discountId);
+    let resolvedSubscriptionId = subscriptionId || paymentIntent?.metadata?.subscriptionId || "";
+    if (!discountId && paymentIntent) {
       const invoiceRef = paymentIntent.invoice;
       const invoiceId = typeof invoiceRef === "string" ? invoiceRef : invoiceRef?.id;
       if (invoiceId) {
@@ -78,7 +72,7 @@ export async function POST(request) {
               ? subRef
               : await stripe.subscriptions.retrieve(subId);
             discountId = Number(sub.metadata?.discountId);
-            subscriptionId = sub.id;
+            resolvedSubscriptionId = resolvedSubscriptionId || sub.id;
           }
         } catch (lookupError) {
           console.warn("Could not read the discount from the invoice:", lookupError.message);
@@ -88,15 +82,18 @@ export async function POST(request) {
     if (discountId) {
       try {
         const { redeemDiscount } = await import("@/lib/discounts");
-        await redeemDiscount(discountId, user.id, subscriptionId);
+        await redeemDiscount(discountId, user.id, resolvedSubscriptionId || null);
       } catch (redeemError) {
         console.error("Discount redemption failed:", redeemError);
       }
     }
 
-    // The subscription webhooks will handle activating the plan
-    // (invoice.paid, customer.subscription.created)
-    // The subscription was already created in checkout-session with payment_behavior=default_incomplete
+    const activated = await confirmPaidSubscription(user.id, {
+      subscriptionId: resolvedSubscriptionId,
+      paymentIntentId,
+      mode,
+    });
+    const activePlan = getPlan(activated?.planId || planId);
 
     return NextResponse.json({
       success: true,
@@ -104,9 +101,9 @@ export async function POST(request) {
         ? "Website added. Name it to create it."
         : "Your subscription is now active",
       plan: {
-        id: plan.id,
-        name: plan.name,
-        priceLabel: plan.priceLabel,
+        id: activePlan.id,
+        name: activePlan.name,
+        priceLabel: activePlan.priceLabel,
       },
     });
   } catch (error) {
