@@ -39,7 +39,7 @@ export function normalizeBillingReturnTo(value, fallback = "plan") {
     .replace(/^#/, "")
     .trim()
     .toLowerCase();
-  if (["plan", "billing", "websites", "account", "security"].includes(raw)) return raw;
+  if (["plan", "billing", "websites", "account", "security", "media"].includes(raw)) return raw;
   return fallback;
 }
 
@@ -97,9 +97,11 @@ export const PLANS = {
       technonaireAddress: null,
       premiumTemplates: true,
       templateSwitch: true,
+      imageLimit: 5,
     },
     highlights: [
       "1 website included",
+      "5 images",
       "All templates · switch anytime",
       "Add more websites on any plan",
       "Draft only · no card needed",
@@ -123,9 +125,11 @@ export const PLANS = {
       premiumTemplates: true,
       templateSwitch: true,
       versionHistory: true,
+      imageLimit: 10,
     },
     highlights: [
       `random.${SITE_HOST_ROOT}`,
+      "10 images",
       "Hosting + SSL",
       "Templates, editor, publishing",
       "Version history (5)",
@@ -150,9 +154,11 @@ export const PLANS = {
       premiumTemplates: true,
       templateSwitch: true,
       versionHistory: true,
+      imageLimit: 15,
     },
     highlights: [
       "Everything in Starter",
+      "15 images",
       "Customer-selected Technonaire address",
       "$19 per website",
       "Switch templates anytime",
@@ -176,9 +182,11 @@ export const PLANS = {
       premiumTemplates: true,
       templateSwitch: true,
       versionHistory: true,
+      imageLimit: 20,
     },
     highlights: [
       "Everything in Custom",
+      "20 images",
       "Your own domain",
       "$29 per website",
       "Self-serve DNS guide",
@@ -202,9 +210,11 @@ export const PLANS = {
       premiumTemplates: true,
       templateSwitch: true,
       versionHistory: true,
+      imageLimit: 25,
     },
     highlights: [
       "Everything in Domain",
+      "25 images",
       "Installable PWA",
       "Priority support",
       "Contact us for pricing",
@@ -332,6 +342,18 @@ export const ADDONS = {
     description: "Legacy add-on. New purchases are limited to one extra website.",
     highlights: ["Legacy"],
   },
+  media_pack_25: {
+    id: "media_pack_25",
+    name: "25 more images",
+    priceCents: 500,
+    priceLabel: "$5 once",
+    billingType: "one_time",
+    category: "media",
+    siteSlots: 0,
+    imageSlots: 25,
+    description: "Add 25 images to your library. They stay on your account.",
+    highlights: ["25 more images", "Kept on your account", "Shown in Media"],
+  },
   cart: {
     id: "cart",
     name: "Cart & checkout",
@@ -351,8 +373,8 @@ export const ADDONS = {
   },
 };
 
-/** Stripe Checkout add-ons (empty — cart is contact-us only). */
-const PUBLIC_ADDON_IDS = [];
+/** Stripe Checkout add-ons. Cart stays contact-us only. */
+const PUBLIC_ADDON_IDS = ["media_pack_25"];
 
 function serializeAddon(a) {
   return {
@@ -363,6 +385,7 @@ function serializeAddon(a) {
     billingType: a.billingType,
     category: a.category || "service",
     siteSlots: a.siteSlots || 0,
+    imageSlots: a.imageSlots || 0,
     description: a.description,
     highlights: a.highlights,
     kind: "addon",
@@ -1135,6 +1158,17 @@ export async function incrementSiteSlots(userId, slots) {
   return publicUser(await getUserById(userId));
 }
 
+export async function incrementExtraImages(userId, count) {
+  const add = Math.max(0, Number(count) || 0);
+  if (!add) return publicUser(await getUserById(userId));
+  await query(
+    `UPDATE users SET extra_images = COALESCE(extra_images, 0) + $2, payment_updated_at = now()
+     WHERE id = $1`,
+    [Number(userId), add],
+  );
+  return publicUser(await getUserById(userId));
+}
+
 export async function grantAddonPurchase(invoiceId) {
   const { rows } = await query(
     `UPDATE invoices
@@ -1152,6 +1186,9 @@ export async function grantAddonPurchase(invoiceId) {
   const addon = getAddon(invoice.addonId);
   if (addon?.siteSlots) {
     await incrementSiteSlots(invoice.userId, 1);
+  }
+  if (addon?.imageSlots) {
+    await incrementExtraImages(invoice.userId, addon.imageSlots);
   }
   return { invoice, user: publicUser(await getUserById(invoice.userId)) };
 }
@@ -1913,7 +1950,8 @@ export async function createStripeAddonCheckout(userId, addonId, { returnTo } = 
       invoice: null,
       addon: listAddons().find((item) => item.id === addon.id),
     };
-  } else {
+  }
+  if (!addon.imageSlots) {
     const paid = await listPaidAddonIds(user.id);
     if (paid.includes(addon.id)) {
       throw new Error(`${addon.name} is already paid. Technonaire will complete this service for you.`);
@@ -1922,7 +1960,13 @@ export async function createStripeAddonCheckout(userId, addonId, { returnTo } = 
 
   const stripe = getStripe();
   const base = appBaseUrl();
-  const urls = profileCheckoutUrls(base, { returnTo, fallback: "plan" });
+  const urls = addon.imageSlots
+    ? {
+        success_url: `${base}/settings/media?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${base}/settings/media?checkout=cancel`,
+        returnTo: "media",
+      }
+    : profileCheckoutUrls(base, { returnTo, fallback: "plan" });
 
   let customerId = user.stripeCustomerId;
   if (!customerId) {

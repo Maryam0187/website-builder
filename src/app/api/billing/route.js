@@ -190,9 +190,11 @@ export async function POST(request) {
         promptCreateSite: Boolean(isSiteSlot && billing?.canCreateSite),
         message: isSiteSlot
           ? "Payment confirmed — name your new website to get started."
-          : result.kind === "addon" || result.kind === "payment"
-            ? "Payment confirmed — website slots added."
-            : "Payment confirmed — package activated.",
+          : result.addonId === "media_pack_25"
+            ? "Payment confirmed — 25 more images are on your account."
+            : result.kind === "addon" || result.kind === "payment"
+              ? "Payment confirmed — website slots added."
+              : "Payment confirmed — package activated.",
       });
     }
 

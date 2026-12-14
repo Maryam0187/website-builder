@@ -6,6 +6,7 @@ const SECTION_BY_KEY = {
   security: "security",
   plan: "plan",
   billing: "billing",
+  media: "media",
   password: "security",
   "2fa": "security",
   coupons: "account",

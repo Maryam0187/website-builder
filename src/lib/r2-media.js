@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import {
   mediaApiEndpoint,
   mediaConfig,
@@ -49,4 +49,22 @@ export async function putMediaObject({ key, body, contentType }) {
   );
 
   return { url: mediaPublicUrl(config.publicUrl, storedKey, config.bucket), key: storedKey };
+}
+
+export async function deleteMediaObject(key) {
+  const config = mediaConfig();
+  const missing = mediaConfigError(config);
+  if (missing) {
+    const error = new Error(missing);
+    error.code = "MEDIA_NOT_CONFIGURED";
+    throw error;
+  }
+  const objectKey = String(key || "").replace(/^\/+/, "");
+  if (!objectKey) return;
+  await r2Client(config).send(
+    new DeleteObjectCommand({
+      Bucket: config.bucket,
+      Key: objectKey,
+    }),
+  );
 }
