@@ -14,7 +14,7 @@ import { formatRegionAmount, offerFits, offerPhrase } from "@/lib/plan-price-lab
 const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim();
 const stripePromise = PUBLISHABLE_KEY ? loadStripe(PUBLISHABLE_KEY) : null;
 
-function CheckoutForm({ planId, slotPlanId, mode, onSuccess, onError }) {
+function CheckoutForm({ planId, slotPlanId, mode, subscriptionId, onPaid, onError }) {
   const stripe = useStripe();
   const elements = useElements();
   const [processing, setProcessing] = useState(false);
@@ -38,18 +38,28 @@ function CheckoutForm({ planId, slotPlanId, mode, onSuccess, onError }) {
         return;
       }
 
-      // Confirm the payment/setup
-      const { error: confirmError } = await stripe.confirmPayment({
+      const returnUrl = `${window.location.origin}/checkout/success?planId=${encodeURIComponent(planId)}${slotPlanId ? `&slotPlanId=${encodeURIComponent(slotPlanId)}` : ""}&mode=${encodeURIComponent(mode)}${subscriptionId ? `&subscriptionId=${encodeURIComponent(subscriptionId)}` : ""}`;
+      // Cards usually finish here. 3D Secure still redirects to returnUrl.
+      const { error: confirmError, paymentIntent } = await stripe.confirmPayment({
         elements,
+        redirect: "if_required",
         confirmParams: {
-          return_url: `${window.location.origin}/checkout/success?planId=${planId}${slotPlanId ? `&slotPlanId=${slotPlanId}` : ""}&mode=${mode}`,
+          return_url: returnUrl,
         },
       });
 
       if (confirmError) {
         setError(confirmError.message);
         onError?.(confirmError);
+        return;
       }
+
+      if (paymentIntent?.status === "succeeded" && paymentIntent.id) {
+        await onPaid?.(paymentIntent.id);
+        return;
+      }
+
+      setError("Payment was not completed. Please try again.");
     } catch (err) {
       setError(err.message || "Payment failed");
       onError?.(err);
@@ -246,13 +256,13 @@ function CheckoutContent() {
         <div className="max-w-md w-full text-center space-y-4">
           <h1 className="text-2xl font-bold text-white">Nothing to pay today</h1>
           <p className="text-blue-100">
-            {planDetails?.name} is covered{charge.discount?.name ? ` by ${charge.discount.name}` : ""}.
+            {planDetails?.name || "Your plan"} is active{charge.discount?.name ? ` with ${charge.discount.name}` : ""}.
           </p>
           <button
             onClick={() => router.push("/settings/plan")}
             className="rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-semibold"
           >
-            Back to your plan
+            View your plan
           </button>
         </div>
       </div>
@@ -463,8 +473,16 @@ function CheckoutContent() {
                   planId={planId}
                   slotPlanId={slotPlanId}
                   mode={mode}
-                  onSuccess={() => {
-                    // Redirect handled by confirmPayment return_url
+                  subscriptionId={subscriptionId}
+                  onPaid={(paymentIntentId) => {
+                    const params = new URLSearchParams({
+                      planId,
+                      mode,
+                      payment_intent: paymentIntentId,
+                    });
+                    if (slotPlanId) params.set("slotPlanId", slotPlanId);
+                    if (subscriptionId) params.set("subscriptionId", subscriptionId);
+                    router.push(`/checkout/success?${params.toString()}`);
                   }}
                   onError={(err) => {
                     console.error("Payment error:", err);

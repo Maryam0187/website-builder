@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
-import { getPlan } from "@/lib/billing";
+import { confirmPaidSubscription, getPlan } from "@/lib/billing";
 import { getUserById } from "@/lib/auth";
 
 /**
@@ -184,17 +184,19 @@ export async function POST(request) {
     const paymentIntentId = typeof latestInvoice.payment_intent === "string"
       ? latestInvoice.payment_intent
       : latestInvoice.payment_intent?.id;
-    if (paymentIntentId && quoted.discount?.id) {
+    if (paymentIntentId) {
       try {
         await stripe.paymentIntents.update(paymentIntentId, {
           metadata: {
-            discountId: String(quoted.discount.id),
+            discountId: quoted.discount?.id ? String(quoted.discount.id) : "",
             subscriptionId: subscription.id,
             userId: String(freshUser.id),
+            planId: plan.id,
+            mode,
           },
         });
       } catch (metaError) {
-        console.warn("Could not store discount on the payment:", metaError.message);
+        console.warn("Could not store the subscription on the payment:", metaError.message);
       }
     }
 
@@ -216,6 +218,10 @@ export async function POST(request) {
             console.error("Discount redemption failed:", err);
           });
         }
+        await confirmPaidSubscription(freshUser.id, {
+          subscriptionId: subscription.id,
+          mode,
+        });
         return NextResponse.json({
           clientSecret: null,
           subscriptionId: subscription.id,

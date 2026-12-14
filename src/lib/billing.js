@@ -2295,9 +2295,232 @@ export async function applyCheckoutSession(session) {
   };
 }
 
+function subscriptionCustomerId(subscription) {
+  const customer = subscription?.customer;
+  return typeof customer === "string" ? customer : customer?.id || "";
+}
+
+function subscriptionOwnedByUser(subscription, user) {
+  if (!subscription || !user) return false;
+  const metaUser = Number(subscription.metadata?.userId);
+  const metaKnown = Number.isFinite(metaUser) && metaUser > 0;
+  if (metaKnown && metaUser !== Number(user.id)) return false;
+  const customerId = subscriptionCustomerId(subscription);
+  if (user.stripeCustomerId && customerId && customerId !== user.stripeCustomerId) return false;
+  if (metaKnown && metaUser === Number(user.id)) return true;
+  return Boolean(customerId && user.stripeCustomerId && customerId === user.stripeCustomerId);
+}
+
+/** Prefer subscription metadata, then the Stripe Price metadata. Never guess Free for a paid price. */
+async function planIdFromStripeSubscription(subscription) {
+  const explicit = normalizePlanId(subscription?.metadata?.planId);
+  if (explicit && PLANS[explicit] && explicit !== "free") return explicit;
+  const price = subscription?.items?.data?.[0]?.price;
+  const fromPriceObject = normalizePlanId(typeof price === "object" ? price?.metadata?.planId : "");
+  if (fromPriceObject && PLANS[fromPriceObject] && fromPriceObject !== "free") return fromPriceObject;
+  const priceId = typeof price === "string" ? price : price?.id;
+  if (priceId && isStripeConfigured()) {
+    try {
+      const fullPrice = await getStripe().prices.retrieve(priceId);
+      const fromPrice = normalizePlanId(fullPrice.metadata?.planId);
+      if (fromPrice && PLANS[fromPrice] && fromPrice !== "free") return fromPrice;
+    } catch (err) {
+      console.warn("Could not read plan from Stripe price:", err.message);
+    }
+  }
+  if (explicit && PLANS[explicit]) return explicit;
+  return DEFAULT_PLAN_ID;
+}
+
+async function assignPaidPlanToPrimarySite(userId, planId) {
+  const plan = normalizePlanId(planId);
+  if (!plan || plan === "free" || !PLANS[plan]) return;
+  await query(
+    `UPDATE sites
+     SET plan_id = $2, updated_at = now()
+     WHERE id = (
+       SELECT id FROM sites
+       WHERE owner_id = $1
+       ORDER BY created_at ASC, id ASC
+       LIMIT 1
+     )
+       AND owner_id = $1
+       AND plan_id IN ('free', '')`,
+    [Number(userId), plan],
+  );
+}
+
+async function cancelOtherLiveSubscriptions(customerId, keepId) {
+  if (!customerId || !keepId || !isStripeConfigured()) return;
+  const stripe = getStripe();
+  try {
+    const listed = await stripe.subscriptions.list({
+      customer: customerId,
+      status: "all",
+      limit: 20,
+    });
+    for (const sub of listed.data || []) {
+      if (sub.id === keepId) continue;
+      if (sub.status !== "active" && sub.status !== "trialing") continue;
+      try {
+        await stripe.subscriptions.cancel(sub.id);
+      } catch (err) {
+        console.warn("Could not cancel duplicate Stripe subscription:", sub.id, err.message);
+      }
+    }
+  } catch (err) {
+    console.warn("Could not list Stripe subscriptions for cleanup:", err.message);
+  }
+}
+
+async function subscriptionForPayment(stripe, user, { subscriptionId, paymentIntentId } = {}) {
+  if (subscriptionId) {
+    return stripe.subscriptions.retrieve(String(subscriptionId), {
+      expand: ["items.data.price"],
+    });
+  }
+  if (!paymentIntentId) return null;
+  const paymentIntent = await stripe.paymentIntents.retrieve(String(paymentIntentId));
+  const metaSub = paymentIntent.metadata?.subscriptionId;
+  if (metaSub) {
+    return stripe.subscriptions.retrieve(metaSub, { expand: ["items.data.price"] });
+  }
+  const invoiceRef = paymentIntent.invoice;
+  const invoiceId = typeof invoiceRef === "string" ? invoiceRef : invoiceRef?.id;
+  if (invoiceId) {
+    const invoice =
+      typeof invoiceRef === "object" && (invoiceRef.subscription || invoiceRef.parent)
+        ? invoiceRef
+        : await stripe.invoices.retrieve(invoiceId);
+    const subRef = invoice.subscription || invoice.parent?.subscription_details?.subscription;
+    const subId = typeof subRef === "string" ? subRef : subRef?.id;
+    if (subId) {
+      return stripe.subscriptions.retrieve(subId, { expand: ["items.data.price"] });
+    }
+  }
+  if (!user?.stripeCustomerId) return null;
+  const listed = await stripe.subscriptions.list({
+    customer: user.stripeCustomerId,
+    status: "all",
+    limit: 20,
+  });
+  const owned = (listed.data || [])
+    .filter((sub) => subscriptionOwnedByUser(sub, user))
+    .sort((a, b) => (b.created || 0) - (a.created || 0));
+  const live = owned.find((sub) => sub.status === "active" || sub.status === "trialing") || owned[0];
+  if (!live) return null;
+  return stripe.subscriptions.retrieve(live.id, { expand: ["items.data.price"] });
+}
+
+/**
+ * Payment Element checkout does not emit checkout.session.completed.
+ * Apply the paid plan here so the account does not stay Free when the webhook is late or missing.
+ */
+export async function confirmPaidSubscription(userId, { subscriptionId, paymentIntentId, mode } = {}) {
+  if (!isStripeConfigured()) throw new Error("Stripe is not configured");
+  const user = await getUserById(userId);
+  if (!user) throw new Error("User not found");
+  const stripe = getStripe();
+  let subscription = await subscriptionForPayment(stripe, user, { subscriptionId, paymentIntentId });
+  if (!subscription?.id) throw new Error("Could not find the subscription for this payment");
+  if (!subscriptionOwnedByUser(subscription, user)) {
+    throw new Error("This payment belongs to another account");
+  }
+
+  let paid = subscription.status === "active" || subscription.status === "trialing";
+  if (!paid && paymentIntentId) {
+    const paymentIntent = await stripe.paymentIntents.retrieve(String(paymentIntentId));
+    if (paymentIntent.status === "succeeded") {
+      subscription = await stripe.subscriptions.retrieve(subscription.id, {
+        expand: ["items.data.price"],
+      });
+      paid = true;
+      if (subscription.status !== "active" && subscription.status !== "trialing") {
+        subscription = { ...subscription, status: "active" };
+      }
+    }
+  }
+  if (!paid) {
+    throw new Error(`Payment received, but the subscription is ${subscription.status || "incomplete"}`);
+  }
+
+  const isSlot = mode === "buy-slot" || subscription.metadata?.mode === "buy-slot";
+  const keepCurrentPlan = isSlot && normalizePlanId(user.planId) !== "free";
+  const updated = await applyStripeSubscription(
+    keepCurrentPlan
+      ? {
+          ...subscription,
+          metadata: {
+            ...(subscription.metadata || {}),
+            userId: String(user.id),
+            planId: normalizePlanId(user.planId),
+          },
+        }
+      : subscription,
+  );
+
+  if (isSlot) {
+    const existing = await getInvoiceByStripeSession(subscription.id);
+    if (!existing) {
+      const slotPlan = await planIdFromStripeSubscription(subscription);
+      const created = await createInvoice(user.id, {
+        addonId: "site_plus_1",
+        note: `${getPlan(slotPlan).name} website — paid via Stripe`,
+        stripeSessionId: subscription.id,
+        slotPlanId: slotPlan,
+      });
+      await grantAddonPurchase(created.id);
+    }
+  }
+
+  if (!isSlot) {
+    await cancelOtherLiveSubscriptions(subscriptionCustomerId(subscription), subscription.id);
+  }
+  return updated;
+}
+
+/** If Stripe already has a live subscription, copy it onto an account that is still Free. */
+export async function syncStripeSubscriptionForUser(userId) {
+  if (!isStripeConfigured()) return null;
+  const user = await getUserById(userId);
+  if (!user) return null;
+  if (isSubscriptionActive(user) && normalizePlanId(user.planId) !== "free") {
+    return publicUser(user);
+  }
+
+  const stripe = getStripe();
+  let customerId = user.stripeCustomerId || "";
+  if (!customerId && user.email) {
+    const customers = await stripe.customers.list({ email: user.email, limit: 10 });
+    const matches = (customers.data || []).filter((customer) => {
+      const metaUser = Number(customer.metadata?.userId);
+      if (Number.isFinite(metaUser) && metaUser > 0) return metaUser === Number(user.id);
+      return String(customer.email || "").toLowerCase() === String(user.email).toLowerCase();
+    });
+    const tagged = matches.find((customer) => Number(customer.metadata?.userId) === Number(user.id));
+    customerId = tagged?.id || (matches.length === 1 ? matches[0].id : "");
+  }
+  if (!customerId) return publicUser(user);
+
+  const owner = user.stripeCustomerId ? user : { ...user, stripeCustomerId: customerId };
+  const listed = await stripe.subscriptions.list({
+    customer: customerId,
+    status: "all",
+    limit: 20,
+  });
+  const live = (listed.data || [])
+    .filter((sub) => sub.status === "active" || sub.status === "trialing")
+    .filter((sub) => subscriptionOwnedByUser(sub, owner))
+    .sort((a, b) => (b.created || 0) - (a.created || 0));
+  if (!live.length) return publicUser(user);
+
+  const full = await stripe.subscriptions.retrieve(live[0].id, { expand: ["items.data.price"] });
+  return applyStripeSubscription(full);
+}
+
 export async function applyStripeSubscription(subscription) {
   const userId = Number(subscription.metadata?.userId);
-  const planId = subscription.metadata?.planId || DEFAULT_PLAN_ID;
+  const planId = await planIdFromStripeSubscription(subscription);
 
   let resolvedUserId = userId;
   if (!Number.isFinite(resolvedUserId)) {
@@ -2312,7 +2535,7 @@ export async function applyStripeSubscription(subscription) {
   const status = subscription.status;
   if (status === "active" || status === "trialing") {
     const periodEnd = new Date(stripeSubscriptionPeriodEndSec(subscription) * 1000).toISOString();
-    return updateUserBilling(resolvedUserId, {
+    const updated = await updateUserBilling(resolvedUserId, {
       subscriptionStatus: status === "trialing" ? "trialing" : "active",
       currentPeriodEnd: periodEnd,
       planId,
@@ -2321,9 +2544,17 @@ export async function applyStripeSubscription(subscription) {
       trialUsed: true,
       clearTrialEnds: status !== "trialing",
     });
+    if (normalizePlanId(planId) !== "free") {
+      await assignPaidPlanToPrimarySite(resolvedUserId, planId);
+    }
+    return updated;
   }
 
   if (status === "canceled" || status === "unpaid" || status === "incomplete_expired") {
+    const current = await getUserById(resolvedUserId);
+    if (current?.stripeSubscriptionId && current.stripeSubscriptionId !== subscription.id) {
+      return publicUser(current);
+    }
     return updateUserBilling(resolvedUserId, {
       subscriptionStatus: "canceled",
       clearTrialEnds: true,
@@ -2476,7 +2707,7 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
   }
   const priceId = await recurringPriceIdForPlan(stripe, plan, quoted);
 
-  const subscription = await stripe.subscriptions.create({
+  const created = await stripe.subscriptions.create({
     customer: customerId,
     items: [{ price: priceId, quantity }],
     discounts: quoted.stripeCouponId ? [{ coupon: quoted.stripeCouponId }] : undefined,
@@ -2492,8 +2723,26 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
     },
   });
 
-  const periodEndSec = stripeSubscriptionPeriodEndSec(subscription);
-  const periodEnd = new Date(periodEndSec * 1000).toISOString();
+  let subscription = created;
+  const openInvoice = created.latest_invoice;
+  const invoiceId = typeof openInvoice === "string" ? openInvoice : openInvoice?.id;
+  const amountDue = typeof openInvoice === "object" ? Number(openInvoice?.amount_due ?? openInvoice?.total ?? 0) : null;
+  if (invoiceId && (amountDue == null || amountDue > 0) && (typeof openInvoice !== "object" || openInvoice.status !== "paid")) {
+    try {
+      await stripe.invoices.pay(invoiceId, { payment_method: pmId });
+    } catch (err) {
+      try {
+        await stripe.subscriptions.cancel(created.id);
+      } catch (cancelError) {
+        console.warn("Could not cancel the unpaid subscription:", cancelError.message);
+      }
+      throw new Error(err.message || "Card was declined");
+    }
+  }
+  subscription = await stripe.subscriptions.retrieve(created.id);
+  if (subscription.status !== "active" && subscription.status !== "trialing") {
+    throw new Error(`Payment did not activate the subscription (${subscription.status})`);
+  }
 
   const invoice = await createInvoice(userId, {
     planId: plan.id,
@@ -2504,15 +2753,7 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
     [invoice.id],
   );
 
-  const updatedUser = await updateUserBilling(userId, {
-    subscriptionStatus: "active",
-    currentPeriodEnd: periodEnd,
-    clearTrialEnds: true,
-    trialUsed: true,
-    planId: plan.id,
-    stripeCustomerId: customerId,
-    stripeSubscriptionId: subscription.id,
-  });
+  const updatedUser = await applyStripeSubscription(subscription);
 
   if (quoted.discount?.id) {
     try {
@@ -2526,6 +2767,7 @@ export async function subscribeWithSavedCard(userId, planId = "starter", { billi
   const sitesUsed = await countSitesByOwner(userId);
   const liveSites = await countLiveSitesByOwner(userId);
   const { formatRegionAmount } = await import("./plan-price-label");
+  const period = quoted.interval === "yearly" ? "year" : "month";
   const chargedLabel = formatRegionAmount(quoted.finalAmount, (quoted.currency || "usd").toUpperCase(), {
     per: quoted.finalAmount > 0 ? period : null,
   });

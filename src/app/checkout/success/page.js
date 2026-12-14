@@ -15,11 +15,11 @@ function SuccessContent() {
   const slotPlanId = searchParams.get("slotPlanId");
   const mode = searchParams.get("mode");
   const paymentIntent = searchParams.get("payment_intent");
-  const paymentIntentClientSecret = searchParams.get("payment_intent_client_secret");
+  const subscriptionId = searchParams.get("subscriptionId");
 
   useEffect(() => {
     async function processPayment() {
-      if (!paymentIntent) {
+      if (!paymentIntent && !subscriptionId) {
         setError("Missing payment information");
         setProcessing(false);
         return;
@@ -32,6 +32,7 @@ function SuccessContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             paymentIntent,
+            subscriptionId,
             planId: slotPlanId || planId,
             mode,
           }),
@@ -52,7 +53,7 @@ function SuccessContent() {
     }
 
     processPayment();
-  }, [paymentIntent, planId, slotPlanId, mode]);
+  }, [paymentIntent, subscriptionId, planId, slotPlanId, mode]);
 
   if (processing) {
     return (
@@ -124,10 +125,10 @@ function SuccessContent() {
 
         <div className="space-y-3">
           <Link
-            href="/settings/website"
+            href="/settings/plan"
             className="block w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 font-semibold transition hover:from-cyan-400 hover:to-blue-500"
           >
-            {mode === "buy-slot" ? "Create Your Website" : "Go to Dashboard"}
+            {mode === "buy-slot" ? "Create Your Website" : "View your plan"}
           </Link>
           <p className="text-xs text-blue-200/60">
             A confirmation email has been sent to your inbox
