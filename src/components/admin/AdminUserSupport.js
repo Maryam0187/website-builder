@@ -106,16 +106,24 @@ export default function AdminUserSupport({ initialDetail }) {
           ) : (
             <p className="mt-4 text-sm text-emerald-200">Nothing flagged as stuck.</p>
           )}
-          {detail.conversation ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {detail.conversation ? (
+              <Link
+                href={`/admin/inbox?c=${detail.conversation.id}`}
+                className="inline-flex rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-sm font-semibold"
+              >
+                Open their inbox
+              </Link>
+            ) : (
+              <p className="text-sm text-blue-200/80">No inbox conversation for this email.</p>
+            )}
             <Link
-              href={`/admin/inbox?c=${detail.conversation.id}`}
-              className="mt-4 inline-flex rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-sm font-semibold"
+              href={`/admin/media?user=${user.id}`}
+              className="inline-flex rounded-full border border-white/15 px-4 py-2 text-sm hover:bg-white/5"
             >
-              Open their inbox
+              Their media
             </Link>
-          ) : (
-            <p className="mt-4 text-sm text-blue-200/80">No inbox conversation for this email.</p>
-          )}
+          </div>
         </section>
 
         {(status || error) && (

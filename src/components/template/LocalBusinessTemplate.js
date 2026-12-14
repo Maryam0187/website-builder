@@ -9,6 +9,7 @@ import SiteContactForm from "./SiteContactForm";
 import { bookMeetingLabel, getBookMeetingHref } from "@/lib/booking";
 import {
   DEFAULT_SITE_CONTACT_EMAIL,
+  defaultImageAtPath,
   isOnePageLayout,
   normalizeSiteContent,
   resolvePageId,
@@ -224,6 +225,7 @@ export default function LocalBusinessTemplate({
       label,
       type,
       value: getPath(normalized, path),
+      defaultImage: type === "image" ? defaultImageAtPath(normalized, path) : "",
       color: style.color || fallbackColor || "",
       fontSize: style.fontSize || "",
       fontWeight: style.fontWeight || "",

@@ -91,6 +91,102 @@ export async function listMediaForUser(user) {
   };
 }
 
+function parseSiteContent(value) {
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" ? value : {};
+}
+
+function usageKey(ownerId, url) {
+  return `${ownerId}\n${url}`;
+}
+
+/** Map each owner+image address to the websites that still display it. */
+export function mediaUsageByOwner(sites) {
+  const usage = new Map();
+  for (const site of sites || []) {
+    const ownerId = Number(site.ownerId ?? site.owner_id);
+    const content = parseSiteContent(site.content);
+    const label = siteLabel({ ...site, content });
+    for (const url of collectContentUrls(content)) {
+      const key = usageKey(ownerId, url);
+      const list = usage.get(key) || [];
+      list.push({ id: Number(site.id), name: label });
+      usage.set(key, list);
+    }
+  }
+  return usage;
+}
+
+/** Every stored image, optionally limited to one account. Includes the user list for the filter. */
+export async function listAllMediaForAdmin({ userId = null } = {}) {
+  const filterId = userId == null ? null : Number(userId);
+  const { rows: userRows } = await query(
+    `SELECT u.id, u.email, u.name, u.role, COUNT(m.id)::int AS media_count
+     FROM users u
+     LEFT JOIN media m ON m.user_id = u.id
+     WHERE u.role = 'owner' OR EXISTS (SELECT 1 FROM media owned WHERE owned.user_id = u.id)
+     GROUP BY u.id
+     ORDER BY lower(u.email), u.id`,
+  );
+
+  const params = [];
+  let where = "";
+  if (filterId) {
+    params.push(filterId);
+    where = "WHERE m.user_id = $1";
+  }
+
+  const { rows } = await query(
+    `SELECT m.*, u.email AS user_email, u.name AS user_name
+     FROM media m
+     JOIN users u ON u.id = m.user_id
+     ${where}
+     ORDER BY m.created_at DESC, m.id DESC`,
+    params,
+  );
+
+  const ownerIds = [...new Set(rows.map((row) => Number(row.user_id)))];
+  let usage = new Map();
+  if (ownerIds.length) {
+    const { rows: siteRows } = await query(
+      `SELECT id, owner_id, slug, content FROM sites WHERE owner_id = ANY($1::bigint[])`,
+      [ownerIds],
+    );
+    usage = mediaUsageByOwner(siteRows);
+  }
+
+  const items = rows.map((row) => {
+    const item = mapMedia(row);
+    const sites = usage.get(usageKey(item.userId, item.url)) || [];
+    return {
+      ...item,
+      userEmail: row.user_email,
+      userName: row.user_name || "",
+      used: sites.length > 0,
+      sites,
+    };
+  });
+
+  return {
+    items,
+    total: items.length,
+    userId: filterId,
+    users: userRows.map((row) => ({
+      id: Number(row.id),
+      email: row.email,
+      name: row.name || "",
+      role: row.role,
+      mediaCount: Number(row.media_count) || 0,
+    })),
+  };
+}
+
 export async function saveUploadedMedia(user, { siteId, url, objectKey, bytes, contentType }) {
   return withTransaction(async (client) => {
     await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [user.id]);

@@ -50,6 +50,12 @@ export default async function AdminHomePage({ searchParams }) {
               Open inbox
             </Link>
             <Link
+              href="/admin/media"
+              className="rounded-full border border-white/15 px-4 py-2 text-sm hover:bg-white/5"
+            >
+              Media
+            </Link>
+            <Link
               href="/admin/settings"
               className="rounded-full border border-white/15 px-4 py-2 text-sm hover:bg-white/5"
             >

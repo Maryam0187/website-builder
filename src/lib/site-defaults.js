@@ -242,6 +242,36 @@ function createContentPage(title = "New page") {
   };
 }
 
+function readPath(obj, path) {
+  return String(path || "")
+    .split(".")
+    .reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
+}
+
+/** Original template photo for an image field, even after the owner uploads a replacement. */
+export function defaultImageAtPath(content, path) {
+  const target = String(path || "");
+  if (!target) return "";
+  const fresh = createDefaultSiteContent({
+    brandName: content?.brand?.name || "Your Business",
+    tagline: content?.brand?.tagline,
+    address: content?.pages?.contact?.address || "",
+    email: content?.pages?.contact?.email || DEFAULT_SITE_CONTACT_EMAIL,
+    layout: content?.layout === "multi-page" ? "multi-page" : "one-page",
+    template: content?.template || "other",
+  });
+  const fromTemplate = readPath(fresh, target);
+  if (typeof fromTemplate === "string" && fromTemplate.trim()) return fromTemplate.trim();
+
+  const match = target.match(/^pages\.([^.]+)\.(.+)$/);
+  if (!match) return "";
+  const page = content?.pages?.[match[1]];
+  if (!page || typeof page !== "object") return "";
+  const generated = createPageByType(page.type || match[1], { title: page.title });
+  const fromPage = readPath(generated, match[2]);
+  return typeof fromPage === "string" ? fromPage.trim() : "";
+}
+
 export function createPageByType(type, { label, title } = {}) {
   const preset = ADDABLE_PAGE_TYPES.find((p) => p.type === type);
   const pageTitle = title || label || preset?.defaultTitle || "New page";

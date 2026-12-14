@@ -112,6 +112,21 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
     }
   }
 
+  async function useDefaultImage() {
+    const next = draft.defaultImage;
+    if (!next || next === value) return;
+    setSaving(true);
+    setUploadError("");
+    setValue(next);
+    try {
+      await onSave({ path: draft.path, value: next, styled: false });
+    } catch (err) {
+      setUploadError(err.message || "Could not use the default image");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function save() {
     setSaving(true);
     setUploadError("");
@@ -199,6 +214,27 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
             // User and R2 URLs are not a fixed image host, so next/image cannot optimize them.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="h-40 w-full rounded-xl object-cover" />
+          ) : null}
+          {draft.defaultImage ? (
+            <button
+              type="button"
+              onClick={useDefaultImage}
+              disabled={saving || uploading || value === draft.defaultImage}
+              className="flex w-full items-center gap-3 rounded-xl border border-zinc-200 p-2 text-left hover:bg-zinc-50 disabled:hover:bg-transparent"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={draft.defaultImage} alt="" className="h-14 w-20 shrink-0 rounded-lg object-cover" />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-zinc-800">
+                  {value === draft.defaultImage ? "Using the default image" : "Use default image"}
+                </span>
+                {value === draft.defaultImage ? null : (
+                  <span className="mt-0.5 block text-xs text-zinc-500">
+                    Puts the original photo back. Your upload stays in Media.
+                  </span>
+                )}
+              </span>
+            </button>
           ) : null}
           <input
             className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 caret-zinc-900"

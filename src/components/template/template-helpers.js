@@ -1,5 +1,7 @@
 /** Shared helpers for editable site templates. */
 
+import { defaultImageAtPath } from "@/lib/site-defaults";
+
 export function getPath(obj, path) {
   return path.split(".").reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
 }
@@ -34,6 +36,7 @@ export function createTemplateHandlers({ content, editMode, onEdit }) {
       label,
       type,
       value: getPath(content, path),
+      defaultImage: type === "image" ? defaultImageAtPath(content, path) : "",
       color: style.color || fallbackColor || "",
       fontSize: style.fontSize || "",
       fontWeight: style.fontWeight || "",
