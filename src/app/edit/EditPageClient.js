@@ -393,9 +393,10 @@ export default function EditPageClient() {
             <AccountMenu
               email={user?.email}
               onLogout={logout}
-              extraLinks={
-                hasVersionHistory ? [{ href: "/settings/website", label: "Versions" }] : []
-              }
+              extraLinks={[
+                { href: "/settings/media", label: "Media" },
+                ...(hasVersionHistory ? [{ href: "/settings/website", label: "Versions" }] : []),
+              ]}
             />
           </div>
         </div>

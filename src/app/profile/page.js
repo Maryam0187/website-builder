@@ -13,6 +13,7 @@ import RestoreVersionDialog from "@/components/site/RestoreVersionDialog";
 import VersionNameDialog from "@/components/site/VersionNameDialog";
 import DeleteVersionDialog from "@/components/site/DeleteVersionDialog";
 import SiteNameDialog from "@/components/site/SiteNameDialog";
+import MediaLibrary from "@/components/media/MediaLibrary";
 import SubdomainPicker from "@/components/site/SubdomainPicker";
 import CustomDomainSetup from "@/components/site/CustomDomainSetup";
 import BillingBusyOverlay from "@/components/billing/BillingBusyOverlay";
@@ -36,7 +37,7 @@ function normalizeSettingsHash(hash) {
 
 function profileSectionFromReturn(value, fallback = "#plan") {
   const next = normalizeSettingsHash(`#${String(value || "").replace(/^#/, "")}`);
-  if (["#plan", "#billing", "#websites", "#templates", "#account", "#security"].includes(next)) return next;
+  if (["#plan", "#billing", "#websites", "#templates", "#account", "#security", "#media"].includes(next)) return next;
   return normalizeSettingsHash(fallback);
 }
 
@@ -153,7 +154,7 @@ export default function ProfilePage({ section } = {}) {
 
       if (checkout === "cancel") {
         setBillingMsg("Checkout canceled — no charge was made.");
-        const next = profileSectionFromReturn(fromParam, "#plan");
+        const next = section === "media" ? "#media" : profileSectionFromReturn(fromParam, "#plan");
         setActiveHash(next);
         router.replace(settingsPath(next));
         return;
@@ -175,6 +176,11 @@ export default function ProfilePage({ section } = {}) {
             if (syncData.slotPlanId) setNewSitePlanId(syncData.slotPlanId);
             const msg = syncData.message || "Payment confirmed — package activated.";
             setBillingMsg(msg);
+            if ((syncData.addonId === "media_pack_25" || section === "media") && !syncData.promptCreateSite) {
+              setActiveHash("#media");
+              router.replace(settingsPath("#media"));
+              return;
+            }
             const invoiceUrlWithPlan = syncData.slotPlanId && syncData.invoiceUrl
               ? `${syncData.invoiceUrl}?ref=profile`
               : syncData.invoiceUrl;
@@ -908,6 +914,7 @@ export default function ProfilePage({ section } = {}) {
   const navItems = [
     { href: "#account", label: "Account" },
     ...(user.role === "owner" ? [{ href: "#websites", label: "Websites" }] : []),
+    { href: "#media", label: "Media" },
     { href: "#templates", label: "Templates" },
     { href: "#security", label: "Security" },
     { href: "#plan", label: "Plan" },
@@ -1617,6 +1624,8 @@ export default function ProfilePage({ section } = {}) {
               </div>
             </section>
           ) : null}
+
+          {activeHash === "#media" ? <MediaLibrary message={billingMsg} /> : null}
 
           {activeHash === "#plan" ? (
             <section id="plan" className={panelClass}>

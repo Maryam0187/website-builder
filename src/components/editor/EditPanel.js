@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { imageFileError } from "@/lib/image-rules";
 
 const DEFAULT_SIZES = [
@@ -41,6 +42,8 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [mediaLimit, setMediaLimit] = useState(false);
+  const [mediaQuota, setMediaQuota] = useState(null);
 
   const isTextEdit = draft?.type === "text" || draft?.type === "textarea";
   const parsed = useMemo(() => parseCustomSize(fontSize), [fontSize]);
@@ -58,9 +61,24 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
     setFontSize(`${amount}${unit}`);
   }
 
+  useEffect(() => {
+    if (draft?.type !== "image") return;
+    let cancelled = false;
+    fetch("/api/media")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setMediaQuota(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [draft?.type]);
+
   async function uploadImage(file) {
     if (!file) return;
     setUploadError("");
+    setMediaLimit(false);
     const rejected = await imageFileError(file);
     if (rejected) {
       setUploadError(rejected);
@@ -78,7 +96,13 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
       if (draft.path === "pages.home.hero.image") form.append("purpose", "profile");
       const res = await fetch("/api/site/upload", { method: "POST", body: form });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (!res.ok) {
+        setMediaLimit(data.code === "MEDIA_LIMIT");
+        throw new Error(data.error || "Upload failed");
+      }
+      setMediaQuota((current) =>
+        current ? { ...current, usedCount: Number(current.usedCount || 0) + 1 } : current,
+      );
       setValue(data.url);
       await onSave({ path: draft.path, value: data.url, styled: false });
     } catch (err) {
@@ -165,7 +189,12 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
               }}
             />
           </label>
-          <p className="text-xs text-zinc-500">JPEG, PNG, or WebP, under 5MB. Uploading saves it on this website.</p>
+          <p className="text-xs text-zinc-500">
+            JPEG, PNG, or WebP, under 5MB.
+            {mediaQuota
+              ? ` ${mediaQuota.usedCount} of ${mediaQuota.allowance} images used.`
+              : " Uploading saves it on this website."}
+          </p>
           {value ? (
             // User and R2 URLs are not a fixed image host, so next/image cannot optimize them.
             // eslint-disable-next-line @next/next/no-img-element
@@ -178,6 +207,11 @@ export default function EditPanel({ draft, siteId, onClose, onSave }) {
             placeholder="https://..."
           />
           {uploadError ? <p className="text-sm text-red-700">{uploadError}</p> : null}
+          {mediaLimit ? (
+            <Link href="/settings/media" className="text-sm font-medium text-[#1a5f4a] underline">
+              Open Media to buy more images
+            </Link>
+          ) : null}
           {uploading ? <p className="text-sm text-zinc-600">Uploading…</p> : null}
         </div>
       ) : (

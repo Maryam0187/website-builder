@@ -69,6 +69,18 @@ async function ensureBillingColumns() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT NULL;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT NULL;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS site_slots INT NOT NULL DEFAULT 1;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS extra_images INT NOT NULL DEFAULT 0;
+    CREATE TABLE IF NOT EXISTS media (
+      id            BIGSERIAL PRIMARY KEY,
+      user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      site_id       BIGINT NULL REFERENCES sites(id) ON DELETE SET NULL,
+      url           TEXT NOT NULL,
+      object_key    TEXT NOT NULL,
+      bytes         INT NOT NULL,
+      content_type  TEXT NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS media_user_created_idx ON media (user_id, created_at DESC);
     ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT false;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT NULL;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_pending_secret TEXT NULL;

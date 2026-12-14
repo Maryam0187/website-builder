@@ -1,3 +1,5 @@
+import { promises as fs } from "fs";
+import path from "path";
 import { NextResponse } from "next/server";
 import { nanoid } from "nanoid";
 import { denyIfMustChangePassword, requireUser } from "@/lib/auth";
@@ -9,7 +11,8 @@ import {
   putLocalMediaObject,
   shouldStoreMediaLocally,
 } from "@/lib/media-storage";
-import { putMediaObject } from "@/lib/r2-media";
+import { deleteMediaObject, putMediaObject } from "@/lib/r2-media";
+import { saveUploadedMedia } from "@/lib/media-library";
 import { getSiteById, ownerOwnsSite } from "@/lib/store-actions";
 
 export const runtime = "nodejs";
@@ -69,8 +72,32 @@ export async function POST(request) {
           body: buffer,
           contentType: kind.contentType,
         });
+    try {
+      await saveUploadedMedia(user, {
+        siteId,
+        url: stored.url,
+        objectKey: stored.key,
+        bytes: buffer.length,
+        contentType: kind.contentType,
+      });
+    } catch (error) {
+      if (storeLocally) {
+        const root = path.resolve(process.cwd(), "public", "uploads");
+        const filePath = path.resolve(root, stored.key);
+        if (filePath.startsWith(`${root}${path.sep}`)) await fs.rm(filePath, { force: true });
+      } else {
+        await deleteMediaObject(stored.key).catch(() => {});
+      }
+      throw error;
+    }
     return NextResponse.json({ url: stored.url });
   } catch (error) {
+    if (error?.code === "MEDIA_LIMIT") {
+      return NextResponse.json(
+        { error: error.message, code: error.code, allowance: error.allowance, used: error.used },
+        { status: 402 },
+      );
+    }
     if (error?.code === "MEDIA_NOT_CONFIGURED") {
       return NextResponse.json({ error: error.message }, { status: 503 });
     }

@@ -401,3 +401,18 @@ CREATE TABLE IF NOT EXISTS activation_requests (
 CREATE INDEX IF NOT EXISTS idx_activation_requests_user_id ON activation_requests(user_id);
 CREATE INDEX IF NOT EXISTS idx_activation_requests_status ON activation_requests(status);
 CREATE INDEX IF NOT EXISTS idx_activation_requests_created_at ON activation_requests(created_at DESC);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS extra_images INT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS media (
+  id            BIGSERIAL PRIMARY KEY,
+  user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  site_id       BIGINT NULL REFERENCES sites(id) ON DELETE SET NULL,
+  url           TEXT NOT NULL,
+  object_key    TEXT NOT NULL,
+  bytes         INT NOT NULL,
+  content_type  TEXT NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS media_user_created_idx ON media (user_id, created_at DESC);
