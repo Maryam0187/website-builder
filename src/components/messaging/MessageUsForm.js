@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function MessageUsForm() {
+export default function MessageUsForm({
+  businessType = "",
+  businessLabel = "",
+  sampleName = "",
+  onChangeType,
+}) {
   const router = useRouter();
   const [form, setForm] = useState({
     name: "",
@@ -25,7 +30,7 @@ export default function MessageUsForm() {
       const res = await fetch("/api/conversations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, businessType }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed");
@@ -43,6 +48,23 @@ export default function MessageUsForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur">
+      {businessLabel ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-cyan-300/30 bg-cyan-300/10 px-4 py-3">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-cyan-200 uppercase">Business type</p>
+            <p className="mt-1 font-semibold text-white">{businessLabel}</p>
+          </div>
+          {onChangeType ? (
+            <button
+              type="button"
+              onClick={onChangeType}
+              className="shrink-0 text-sm font-semibold text-cyan-200 hover:underline"
+            >
+              Change
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div>
         <label className="mb-1 block text-sm text-blue-100">Your name</label>
         <input
@@ -60,11 +82,10 @@ export default function MessageUsForm() {
           className="w-full rounded-xl border border-white/15 bg-[#07122a] px-3 py-2.5 text-white"
           value={form.email}
           onChange={(e) => setField("email", e.target.value)}
-          placeholder="We send your private chat link here"
+          placeholder="We send your private link here"
         />
         <p className="mt-1 text-xs text-blue-100/80">
-          We email a chat link. When you open it, our assistant asks a few questions and creates your
-          sample site.
+          We email a private link. Open it and your sample site is ready — no extra questions.
         </p>
       </div>
       <div>
@@ -74,16 +95,16 @@ export default function MessageUsForm() {
           className="w-full rounded-xl border border-white/15 bg-[#07122a] px-3 py-2.5 text-white"
           value={form.websiteName}
           onChange={(e) => setField("websiteName", e.target.value)}
-          placeholder="e.g. Rose Bakery, Ali Clinic"
+          placeholder={sampleName || "e.g. Rose Bakery, Ali Clinic"}
         />
       </div>
       {error && <p className="text-sm text-red-300">{error}</p>}
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !businessType}
         className="w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 font-semibold text-white disabled:opacity-60"
       >
-        {loading ? "Sending chat link…" : "Get chat link by email"}
+        {loading ? "Sending your link…" : "Get started"}
       </button>
     </form>
   );

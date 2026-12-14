@@ -54,7 +54,7 @@ export async function sendChatLinkEmail({ to, name, accessToken }) {
     `Hi ${name || "there"},`,
     ``,
     `Thanks for starting with Easy Website.`,
-    `Open this private chat link to verify your email. Our assistant will ask a few questions, then create your sample draft:`,
+    `Open this private chat link to verify your email. Your sample website draft and login will be waiting in the chat:`,
     ``,
     chatUrl,
     ``,
@@ -89,7 +89,7 @@ export async function sendChatLinkEmail({ to, name, accessToken }) {
                 Hi ${greetingName},
               </p>
               <p style="margin:0 0 24px;font-size:16px;line-height:1.65;color:#33443d;">
-                Open the link below to verify your email. Our assistant will ask a few questions, then create your sample website draft in the chat.
+                Open the link below to verify your email. Your sample website draft and login will be waiting in the chat.
               </p>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
                 <tr>

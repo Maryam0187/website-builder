@@ -168,11 +168,10 @@ function LoginForm() {
       <div className="rounded-3xl border border-white/10 bg-white/5 p-5 text-sm leading-6 text-blue-100">
         <p className="font-semibold text-white">Need a sample site?</p>
         <p className="mt-1">
-          Start with{" "}
-          <Link href="/#message" className="font-medium text-cyan-200 underline">
-            name, email & website name
-          </Link>
-          . Open the chat link — the assistant creates your draft and posts the login there.
+          <Link href="/#start" className="font-medium text-cyan-200 underline">
+            Get started
+          </Link>{" "}
+          by picking your business type. Open the email link and your sample site login is in the chat.
         </p>
       </div>
     </div>
