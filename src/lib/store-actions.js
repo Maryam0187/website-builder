@@ -523,7 +523,8 @@ async function finishBotOnboardingAndCreateDraft(conversation) {
 }
 
 /**
- * First open of chat link: welcome + start choice questions (draft created after answers).
+ * First open of chat link. If they already picked a business type on the homepage,
+ * create the draft immediately. Older chats that never picked one still get the quiz.
  */
 export async function startChatBotOnboarding(accessToken) {
   const data = await getConversationByToken(accessToken);
@@ -535,6 +536,37 @@ export async function startChatBotOnboarding(accessToken) {
       ...data,
       onboarding: null,
     };
+  }
+
+  const presetType = String(conversation.businessType || "").trim();
+  const stillChoosing =
+    conversation.botStep === BOT_STEPS.NONE || conversation.botStep === BOT_STEPS.BUSINESS_TYPE;
+  if (presetType && stillChoosing && !conversation.siteId) {
+    const previous = parseBotAnswers(conversation.botAnswers);
+    const answers = {
+      ...previous,
+      businessType: presetType,
+      layout: "one-page",
+      style: previous.style || "none",
+    };
+    const claimed = await query(
+      `UPDATE conversations
+       SET bot_step = $2, updated_at = now()
+       WHERE id = $1 AND bot_step = $3 AND bot_onboarded = false AND site_id IS NULL
+       RETURNING id`,
+      [conversation.id, BOT_STEPS.DONE, conversation.botStep],
+    );
+    if (claimed.rows.length) {
+      const finished = await finishBotOnboardingAndCreateDraft({
+        ...conversation,
+        botAnswers: answers,
+        businessType: presetType,
+        accessToken,
+      });
+      return { ...(finished || data), onboarding: null };
+    }
+    const raced = await getConversationByToken(accessToken);
+    return { ...(raced || data), onboarding: null };
   }
 
   if (conversation.botStep === BOT_STEPS.NONE) {

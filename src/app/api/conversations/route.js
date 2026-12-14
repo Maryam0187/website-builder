@@ -8,6 +8,7 @@ import {
 } from "@/lib/store-actions";
 import { requireUser } from "@/lib/auth";
 import { sendChatLinkEmail } from "@/lib/mail";
+import { getTemplate, listTemplates } from "@/lib/templates";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -33,15 +34,24 @@ export async function POST(request) {
   const name = String(body.name || "").trim();
   const email = String(body.email || "").toLowerCase().trim();
   const websiteName = String(body.websiteName || "").trim();
+  const businessType = String(body.businessType || "").trim();
+  const knownType = listTemplates().some((template) => template.id === businessType);
+  const businessLabel = knownType ? getTemplate(businessType).label : "";
   const message =
     String(body.message || "").trim() ||
-    `I'd like a sample website for ${websiteName || "my business"}.`;
+    `I'd like a sample website for ${websiteName || "my business"}${
+      businessLabel ? ` (${businessLabel})` : ""
+    }.`;
 
   if (!name || !email || !websiteName) {
     return NextResponse.json(
       { error: "Name, email, and website name are required" },
       { status: 400 },
     );
+  }
+
+  if (!knownType) {
+    return NextResponse.json({ error: "Pick a business type to get started." }, { status: 400 });
   }
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -55,7 +65,7 @@ export async function POST(request) {
       email,
       websiteName,
       phone: "",
-      businessType: "",
+      businessType,
       message,
       images: [],
     });
@@ -87,7 +97,7 @@ export async function POST(request) {
   }
 
   // Do not return accessToken — guest must open the emailed link to verify email.
-  // Draft is created when they open the chat (assistant onboarding).
+  // Draft is created when they open the chat, using the business type they already picked.
   return NextResponse.json({
     conversationId: result.conversationId,
     email: result.email,

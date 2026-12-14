@@ -36,8 +36,8 @@ export default function CheckEmailClient() {
           )}
         </p>
         <p className="mt-3 text-sm leading-6 text-blue-100">
-          Open that link to verify your email. Our assistant will ask a few basic questions, then
-          create your sample website draft and share the login in the chat.
+          Open that link to verify your email. Your sample website draft and login will be waiting in
+          the chat.
         </p>
         <ul className="mt-6 space-y-2 text-sm text-blue-100">
           <li>• Check spam / promotions if you do not see it</li>

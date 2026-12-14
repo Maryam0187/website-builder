@@ -14,7 +14,7 @@ const sans = Source_Sans_3({
 export const metadata = {
   title: "Easy Website — First draft sites you click to edit",
   description:
-    "Message us, get a first draft, then click to edit your website. Built for non-tech business owners.",
+    "Pick your business type, get a first draft, then click to edit your website. Built for non-tech business owners.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

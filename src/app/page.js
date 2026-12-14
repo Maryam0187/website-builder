@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import MessageUsForm from "@/components/messaging/MessageUsForm";
+import GetStartedFlow from "@/components/messaging/GetStartedFlow";
 import BrandLogo from "@/components/BrandLogo";
 
 const technonaireUrl = process.env.NEXT_PUBLIC_TECHNONAIRE_URL || "https://technonaire.com";
@@ -49,8 +49,8 @@ const ideas = [
 
 const steps = [
   {
-    title: "Enter a few details",
-    body: "Share your name, email, and website name — that’s enough to start.",
+    title: "Choose a business type",
+    body: "Pick a category, then the type closest to your business.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM4 20a8 8 0 0116 0" />
@@ -58,8 +58,8 @@ const steps = [
     ),
   },
   {
-    title: "Open AI chat from email",
-    body: "We email a private chat link. Open it to verify your email and answer a few quick questions with the AI assistant.",
+    title: "Open the email link",
+    body: "We email a private chat link. Open it to verify your email and get your sample site login.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -362,15 +362,15 @@ export default function HomePage() {
             A beautiful site for your business — without learning a builder.
           </h1>
           <p className="home-fade-up home-fade-up-delay-2 mt-6 max-w-xl text-lg leading-8 text-blue-100 md:text-xl">
-            Start with a few details. Get an AI chat link by email, receive temporary login, set your
-            password, then switch templates and edit your site yourself.
+            Pick your business type, share a few details, and we’ll email a private link with your
+            sample site. Set your password, then edit it yourself.
           </p>
           <div className="home-fade-up home-fade-up-delay-3 mt-8 flex flex-wrap gap-3">
             <a
-              href="#message"
+              href="#start"
               className="rounded-full bg-white px-7 py-3 text-sm font-semibold text-[#082f79] transition hover:bg-cyan-50"
             >
-              Start with a message
+              Get started
             </a>
             <a
               href="#ideas"
@@ -536,33 +536,19 @@ export default function HomePage() {
       </section>
 
       {/* Message CTA */}
-      <section id="message" className="mx-auto grid max-w-6xl gap-10 px-6 py-20 lg:grid-cols-2 lg:items-start md:py-24">
-        <div className="home-reveal" data-reveal>
-          <p className="text-xs font-bold tracking-[0.18em] text-cyan-200 uppercase">Start here</p>
+      <section id="start" className="mx-auto max-w-6xl px-6 py-20 md:py-24">
+        <div className="home-reveal max-w-2xl" data-reveal>
+          <p className="text-xs font-bold tracking-[0.18em] text-cyan-200 uppercase">Get started</p>
           <h2 className="mt-3 font-[family-name:var(--font-display)] text-3xl font-semibold md:text-4xl">
-            Start with a chat link.
+            Pick your business, then we’ll build the draft.
           </h2>
           <p className="mt-4 text-base leading-7 text-blue-100">
-            Just your name, email, and website name. Open the chat — our assistant asks a few
-            questions, then creates your sample draft.
+            Choose a category and a business type. Add your name, email, and website name. Open the
+            email link and your sample site login is waiting in chat.
           </p>
-          <ul className="mt-8 space-y-3 text-sm leading-6 text-blue-100">
-            <li className="flex gap-3">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300" />
-              AI chat link by email first
-            </li>
-            <li className="flex gap-3">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300" />
-              Assistant questions → sample draft + temporary login in chat
-            </li>
-            <li className="flex gap-3">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300" />
-              Set your password, then switch templates and edit
-            </li>
-          </ul>
         </div>
-        <div className="home-reveal" data-reveal style={{ transitionDelay: "100ms" }}>
-          <MessageUsForm />
+        <div className="home-reveal mt-10" data-reveal style={{ transitionDelay: "80ms" }}>
+          <GetStartedFlow />
         </div>
       </section>
 
