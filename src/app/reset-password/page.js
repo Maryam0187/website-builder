@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
+import PasswordField from "@/components/PasswordField";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -97,8 +98,7 @@ function ResetPasswordForm() {
       </div>
       <div>
         <label className="mb-1 block text-sm text-blue-100">New password</label>
-        <input
-          type="password"
+        <PasswordField
           required
           minLength={8}
           autoComplete="new-password"
@@ -110,8 +110,7 @@ function ResetPasswordForm() {
       </div>
       <div>
         <label className="mb-1 block text-sm text-blue-100">Confirm new password</label>
-        <input
-          type="password"
+        <PasswordField
           required
           minLength={8}
           autoComplete="new-password"

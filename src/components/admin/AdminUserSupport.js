@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
 import AdminSitesList from "@/components/admin/AdminSitesList";
+import PasswordField from "@/components/PasswordField";
 
 function generatePassword() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -146,12 +147,14 @@ export default function AdminUserSupport({ initialDetail }) {
               Use this when they cannot sign in or are stuck on the temporary password screen.
             </p>
             <div className="flex gap-2">
-              <input
+              <PasswordField
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 minLength={8}
                 required
-                className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#07122a] px-3 py-2 text-sm outline-none"
+                defaultVisible
+                wrapperClassName="min-w-0 flex-1"
+                className="w-full rounded-xl border border-white/15 bg-[#07122a] px-3 py-2 text-sm outline-none"
                 placeholder="At least 8 characters"
               />
               <button

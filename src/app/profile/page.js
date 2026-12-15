@@ -19,6 +19,7 @@ import CustomDomainSetup from "@/components/site/CustomDomainSetup";
 import BillingBusyOverlay from "@/components/billing/BillingBusyOverlay";
 import PaymentSuccessOverlay from "@/components/billing/PaymentSuccessOverlay";
 import SiteSwitcherGuide from "@/components/site/SiteSwitcherGuide";
+import PasswordField from "@/components/PasswordField";
 
 const MAX_SITE_VERSIONS = 5;
 
@@ -1450,8 +1451,7 @@ export default function ProfilePage({ section } = {}) {
                       <label className="mb-1.5 block text-sm font-medium text-blue-100">
                         Current password
                       </label>
-                      <input
-                        type="password"
+                      <PasswordField
                         required
                         autoComplete="current-password"
                         className={inputClass}
@@ -1463,8 +1463,7 @@ export default function ProfilePage({ section } = {}) {
                       <label className="mb-1.5 block text-sm font-medium text-blue-100">
                         New password
                       </label>
-                      <input
-                        type="password"
+                      <PasswordField
                         required
                         minLength={8}
                         autoComplete="new-password"
@@ -1477,8 +1476,7 @@ export default function ProfilePage({ section } = {}) {
                       <label className="mb-1.5 block text-sm font-medium text-blue-100">
                         Confirm new password
                       </label>
-                      <input
-                        type="password"
+                      <PasswordField
                         required
                         minLength={8}
                         autoComplete="new-password"
@@ -1531,8 +1529,7 @@ export default function ProfilePage({ section } = {}) {
                       <label className="mb-1.5 block text-sm font-medium text-blue-100">
                         Current password
                       </label>
-                      <input
-                        type="password"
+                      <PasswordField
                         autoComplete="current-password"
                         className={inputClass}
                         value={totpPassword}
