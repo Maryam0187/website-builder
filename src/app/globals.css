@@ -212,6 +212,22 @@ body {
   min-height: 100%;
 }
 
+/* Keep autofilled password fields on the dark surface so the eye icon stays visible. */
+.password-field input {
+  color-scheme: dark;
+}
+
+.password-field input:-webkit-autofill,
+.password-field input:-webkit-autofill:hover,
+.password-field input:-webkit-autofill:focus,
+.password-field input:-webkit-autofill:active,
+.password-field input:autofill {
+  -webkit-text-fill-color: #eef6ff !important;
+  caret-color: #eef6ff;
+  box-shadow: 0 0 0 1000px var(--password-bg, #07122a) inset !important;
+  transition: background-color 9999s ease-out 0s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .template-hero-zoom,
   .tpl-cta-glow,

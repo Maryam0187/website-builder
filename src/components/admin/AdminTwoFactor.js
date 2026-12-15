@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import PasswordField from "@/components/PasswordField";
 
 const inputClass =
   "w-full rounded-lg border border-white/15 bg-[#040b1a] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30";
@@ -143,8 +144,7 @@ export default function AdminTwoFactor() {
           />
           <div>
             <label className="mb-1.5 block text-sm font-medium text-blue-100">Current password</label>
-            <input
-              type="password"
+            <PasswordField
               autoComplete="current-password"
               className={inputClass}
               value={totpPassword}

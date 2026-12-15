@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import BrandLogo from "@/components/BrandLogo";
+import PasswordField from "@/components/PasswordField";
 
 function safeNextPath(next) {
   if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
@@ -129,9 +130,9 @@ function LoginForm() {
               Forgot password?
             </Link>
           </div>
-          <input
-            type="password"
+          <PasswordField
             required
+            autoComplete="current-password"
             className="w-full rounded-xl border border-white/15 bg-[#07122a] px-3 py-2.5 outline-none ring-cyan-400/40 focus:ring-2"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

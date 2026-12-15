@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
+import PasswordField from "@/components/PasswordField";
 
 function safeNextPath(next) {
   if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
@@ -89,8 +90,7 @@ function ChangePasswordForm() {
       </div>
       <div>
         <label className="mb-1 block text-sm text-blue-100">Temporary password</label>
-        <input
-          type="password"
+        <PasswordField
           required
           autoComplete="current-password"
           className="w-full rounded-xl border border-white/15 bg-[#07122a] px-3 py-2.5 outline-none ring-cyan-400/40 focus:ring-2"
@@ -100,8 +100,7 @@ function ChangePasswordForm() {
       </div>
       <div>
         <label className="mb-1 block text-sm text-blue-100">New password</label>
-        <input
-          type="password"
+        <PasswordField
           required
           minLength={8}
           autoComplete="new-password"
@@ -113,8 +112,7 @@ function ChangePasswordForm() {
       </div>
       <div>
         <label className="mb-1 block text-sm text-blue-100">Confirm new password</label>
-        <input
-          type="password"
+        <PasswordField
           required
           minLength={8}
           autoComplete="new-password"
