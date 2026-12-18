@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import GetStartedFlow from "@/components/messaging/GetStartedFlow";
 import BrandLogo from "@/components/BrandLogo";
 
 const technonaireUrl = process.env.NEXT_PUBLIC_TECHNONAIRE_URL || "https://technonaire.com";
-const GUEST_TOKEN_KEY = "tn_guest_chat_token";
 
 const ideas = [
   {
@@ -58,8 +57,8 @@ const steps = [
     ),
   },
   {
-    title: "Open the email link",
-    body: "We email a private chat link. Open it to verify your email and get your sample site login.",
+    title: "Enter your details",
+    body: "Add your name, email, and website name. We create your sample site right away.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -67,8 +66,8 @@ const steps = [
     ),
   },
   {
-    title: "Get temporary login",
-    body: "The assistant creates your sample draft and posts temporary credentials in the same chat.",
+    title: "Check your email",
+    body: "We email a temporary login. Sign in with it, then choose your own password.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
@@ -300,16 +299,7 @@ function useReveal() {
 }
 
 export default function HomePage() {
-  const [guestToken, setGuestToken] = useState("");
   const pageRef = useReveal();
-
-  useEffect(() => {
-    try {
-      setGuestToken(localStorage.getItem(GUEST_TOKEN_KEY) || "");
-    } catch {
-      setGuestToken("");
-    }
-  }, []);
 
   return (
     <div ref={pageRef} className="min-h-screen overflow-x-hidden bg-[#040b1a] text-white">
@@ -319,14 +309,6 @@ export default function HomePage() {
             <BrandLogo />
           </div>
           <div className="home-fade-in flex items-center gap-3 text-sm" style={{ animationDelay: "0.15s" }}>
-            {guestToken && (
-              <Link
-                href={`/messages?token=${guestToken}`}
-                className="rounded-full border border-cyan-300/40 bg-cyan-300/10 px-4 py-2 text-cyan-100 transition hover:bg-cyan-300/20"
-              >
-                Continue chat
-              </Link>
-            )}
             <Link
               href="/login"
               className="rounded-full border border-white/20 px-4 py-2 transition hover:bg-white/5"
@@ -362,7 +344,7 @@ export default function HomePage() {
             A beautiful site for your business — without learning a builder.
           </h1>
           <p className="home-fade-up home-fade-up-delay-2 mt-6 max-w-xl text-lg leading-8 text-blue-100 md:text-xl">
-            Pick your business type, share a few details, and we’ll email a private link with your
+            Pick your business type, share a few details, and we’ll email a temporary login for your
             sample site. Set your password, then edit it yourself.
           </p>
           <div className="home-fade-up home-fade-up-delay-3 mt-8 flex flex-wrap gap-3">
@@ -543,8 +525,8 @@ export default function HomePage() {
             Pick your business, then we’ll build the draft.
           </h2>
           <p className="mt-4 text-base leading-7 text-blue-100">
-            Choose a category and a business type. Add your name, email, and website name. Open the
-            email link and your sample site login is waiting in chat.
+            Choose a category and a business type. Add your name, email, and website name. We’ll
+            email your temporary login.
           </p>
         </div>
         <div className="home-reveal mt-10" data-reveal style={{ transitionDelay: "80ms" }}>

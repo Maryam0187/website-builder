@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export default function MessageUsForm({
@@ -17,27 +18,33 @@ export default function MessageUsForm({
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [registeredEmail, setRegisteredEmail] = useState("");
 
   function setField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
+    if (key === "email") setRegisteredEmail("");
   }
 
   async function onSubmit(e) {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setRegisteredEmail("");
     try {
-      const res = await fetch("/api/conversations", {
+      const res = await fetch("/api/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, businessType }),
       });
       const data = await res.json();
+      if (res.status === 409 || data.code === "already_registered") {
+        setRegisteredEmail(data.email || form.email);
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Failed");
       const params = new URLSearchParams({
         email: data.email || form.email,
       });
-      if (data.existing) params.set("existing", "1");
       router.push(`/check-email?${params.toString()}`);
     } catch (err) {
       setError(err.message);
@@ -45,6 +52,9 @@ export default function MessageUsForm({
       setLoading(false);
     }
   }
+
+  const forgotHref = `/forgot-password?email=${encodeURIComponent(registeredEmail || form.email)}`;
+  const loginHref = `/login?email=${encodeURIComponent(registeredEmail || form.email)}`;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur">
@@ -82,10 +92,10 @@ export default function MessageUsForm({
           className="w-full rounded-xl border border-white/15 bg-[#07122a] px-3 py-2.5 text-white"
           value={form.email}
           onChange={(e) => setField("email", e.target.value)}
-          placeholder="We send your private link here"
+          placeholder="We send your temporary login here"
         />
         <p className="mt-1 text-xs text-blue-100/80">
-          We email a private link. Open it and your sample site is ready — no extra questions.
+          We email a temporary login. Sign in and choose your own password.
         </p>
       </div>
       <div>
@@ -98,13 +108,27 @@ export default function MessageUsForm({
           placeholder={sampleName || "e.g. Rose Bakery, Ali Clinic"}
         />
       </div>
+      {registeredEmail ? (
+        <div className="rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-50">
+          <p className="font-semibold text-white">This email is already registered.</p>
+          <p className="mt-1">
+            <Link href={loginHref} className="font-medium text-cyan-200 underline">
+              Sign in
+            </Link>
+            {" · "}
+            <Link href={forgotHref} className="font-medium text-cyan-200 underline">
+              Forgot password
+            </Link>
+          </p>
+        </div>
+      ) : null}
       {error && <p className="text-sm text-red-300">{error}</p>}
       <button
         type="submit"
         disabled={loading || !businessType}
         className="w-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-5 py-3 font-semibold text-white disabled:opacity-60"
       >
-        {loading ? "Sending your link…" : "Get started"}
+        {loading ? "Creating your site…" : "Get started"}
       </button>
     </form>
   );

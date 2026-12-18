@@ -41,7 +41,7 @@ export default function MessagesPage() {
     const res = await fetch("/api/conversations/mine");
     const json = await res.json();
     if (res.status === 401) {
-      setError("Sign in to open chat, or use the private link from your email.");
+      setError("Sign in to open chat.");
       setMode("guest");
       return;
     }
@@ -139,12 +139,7 @@ export default function MessagesPage() {
                 : data.conversation.emailVerified
                   ? "Email verified · "
                   : ""}
-              {!isOwner &&
-                (showOnboarding
-                  ? "Answer the assistant questions below — then your sample draft is created."
-                  : data.conversation.siteId
-                    ? "Your sample site login is in this chat. Bookmark this link."
-                    : "Bookmark this link or keep the email.")}
+              {!isOwner ? "Message us about your website." : null}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

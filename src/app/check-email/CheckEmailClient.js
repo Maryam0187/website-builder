@@ -7,7 +7,7 @@ import BrandLogo from "@/components/BrandLogo";
 export default function CheckEmailClient() {
   const searchParams = useSearchParams();
   const email = searchParams.get("email") || "your email";
-  const existing = searchParams.get("existing") === "1";
+  const loginHref = `/login?email=${encodeURIComponent(email === "your email" ? "" : email)}`;
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#040b1a] px-6 text-white">
@@ -24,24 +24,14 @@ export default function CheckEmailClient() {
           Check your email
         </h1>
         <p className="mt-4 text-base leading-7 text-blue-100">
-          {existing ? (
-            <>
-              This email already has a chat. We sent your chat link again to{" "}
-              <strong className="text-white">{email}</strong>.
-            </>
-          ) : (
-            <>
-              We sent your private chat link to <strong className="text-white">{email}</strong>.
-            </>
-          )}
+          We sent your temporary login to <strong className="text-white">{email}</strong>.
         </p>
         <p className="mt-3 text-sm leading-6 text-blue-100">
-          Open that link to verify your email. Your sample website draft and login will be waiting in
-          the chat.
+          Open that email, sign in, and choose your own password. Your sample website is ready.
         </p>
         <ul className="mt-6 space-y-2 text-sm text-blue-100">
           <li>• Check spam / promotions if you do not see it</li>
-          <li>• Keep the email — it is how you return to chat</li>
+          <li>• Keep the email until you set your own password</li>
         </ul>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
@@ -51,10 +41,10 @@ export default function CheckEmailClient() {
             Back home
           </Link>
           <Link
-            href="/login"
+            href={loginHref}
             className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-medium hover:bg-white/15"
           >
-            Owner / Admin login
+            Sign in
           </Link>
         </div>
       </div>

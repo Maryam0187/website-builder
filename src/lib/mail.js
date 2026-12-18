@@ -41,6 +41,122 @@ const COMPANY_TAGLINE =
   "Websites, CRM & growth systems — built for you, without the technical headache.";
 const AGENCY_URL = () => process.env.NEXT_PUBLIC_TECHNONAIRE_URL || "https://technonaire.com";
 
+/** Signup: email the temporary owner login. */
+export async function sendTemporaryLoginEmail({
+  to,
+  name,
+  loginUrl,
+  email,
+  password,
+  previewUrl,
+}) {
+  const base = appUrl();
+  const logoUrl = `${base}/email-logo.png`;
+  const siteUrl = AGENCY_URL();
+  const subject = "Your Easy Website login — sample site is ready";
+  const greetingName = escapeHtml(name || "there");
+  const safeLogin = escapeHtml(loginUrl);
+  const safeEmail = escapeHtml(email);
+  const safePassword = escapeHtml(password);
+  const safePreview = previewUrl ? escapeHtml(previewUrl) : "";
+
+  const text = [
+    `Hi ${name || "there"},`,
+    ``,
+    `Your sample website is ready.`,
+    `Sign in with this temporary login, then choose your own password:`,
+    ``,
+    `Login: ${loginUrl}`,
+    `Email: ${email}`,
+    `Temporary password: ${password}`,
+    previewUrl ? `Preview: ${previewUrl}` : null,
+    ``,
+    `On first login you’ll set a new password.`,
+    ``,
+    `— ${COMPANY_NAME}`,
+    COMPANY_TAGLINE,
+    siteUrl,
+  ]
+    .filter((line) => line != null)
+    .join("\n");
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
+<body style="margin:0;padding:0;background:#eef2f7;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef2f7;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(4,11,26,0.08);">
+          <tr>
+            <td style="height:4px;background:linear-gradient(90deg,#0891b2,#2563eb);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:36px 36px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#14201c;">
+              <p style="margin:0 0 6px;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#0b3d91;font-weight:700;">
+                Easy Website
+              </p>
+              <h1 style="margin:0 0 20px;font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.25;font-weight:700;color:#040b1a;">
+                Your sample site is ready
+              </h1>
+              <p style="margin:0 0 14px;font-size:16px;line-height:1.65;color:#1a2a24;">
+                Hi ${greetingName},
+              </p>
+              <p style="margin:0 0 20px;font-size:16px;line-height:1.65;color:#33443d;">
+                Sign in with this temporary login, then choose your own password.
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;background:#f4f7fb;border-radius:12px;">
+                <tr>
+                  <td style="padding:16px 18px;font-size:14px;line-height:1.7;color:#1a2a24;">
+                    <strong>Email:</strong> ${safeEmail}<br />
+                    <strong>Temporary password:</strong> ${safePassword}
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">
+                <tr>
+                  <td style="border-radius:999px;background:#0b3d91;">
+                    <a href="${safeLogin}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+                      Sign in
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              ${
+                safePreview
+                  ? `<p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5c6b64;">Preview: <a href="${safePreview}" style="color:#0b3d91;">${safePreview}</a></p>`
+                  : ""
+              }
+              <p style="margin:16px 0 0;font-size:14px;line-height:1.55;color:#5c6b64;">
+                On first login you’ll set a new password. If you did not request this site, you can ignore this email.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 36px;">
+              <div style="border-top:1px solid #e4eaf1;font-size:0;line-height:0;">&nbsp;</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 36px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+              <p style="margin:0 0 4px;font-size:15px;font-weight:700;color:#040b1a;">${COMPANY_NAME}</p>
+              <p style="margin:0 0 10px;font-size:13px;line-height:1.5;color:#5c6b64;">${COMPANY_TAGLINE}</p>
+              <p style="margin:0;"><a href="${siteUrl}" style="font-size:13px;font-weight:600;color:#0b3d91;text-decoration:none;">technonaire.com →</a></p>
+              <img src="${logoUrl}" alt="" width="1" height="1" style="display:none;" />
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `;
+
+  return sendEmail({ to, subject, html, text });
+}
+
 /** Guest verification: send the same chat token link by email. */
 export async function sendChatLinkEmail({ to, name, accessToken }) {
   const base = appUrl();
