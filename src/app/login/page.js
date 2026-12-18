@@ -93,7 +93,7 @@ function LoginForm() {
           <p className="mt-2 text-sm leading-6 text-blue-100">
             {totpToken
               ? "Open Google Authenticator and enter the 6-digit code for Technonaire."
-              : "Login is required to preview and edit your website. Use the email and temporary password from your Technonaire chat invite — you’ll set a new password on first login."}
+              : "Login is required to preview and edit your website. Use the email and temporary password we sent you — you’ll set a new password on first login."}
           </p>
         </div>
         {totpToken ? (
@@ -172,7 +172,7 @@ function LoginForm() {
           <Link href="/#start" className="font-medium text-cyan-200 underline">
             Get started
           </Link>{" "}
-          by picking your business type. Open the email link and your sample site login is in the chat.
+          by picking your business type. We’ll email a temporary login for your sample site.
         </p>
       </div>
     </div>

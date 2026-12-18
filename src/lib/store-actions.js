@@ -27,9 +27,16 @@ function generateRandomSubdomain() {
   return generateLabel();
 }
 
-/** Temporary owner password — hashed in DB; plaintext returned once for chat/login. */
+/** Temporary owner password — hashed in DB; plaintext returned once for the signup email. */
 export function generateOwnerPassword() {
   return `EW-${nanoid(10)}`;
+}
+
+export async function emailAlreadyRegistered(email) {
+  const normalized = String(email || "").toLowerCase().trim();
+  if (!normalized) return false;
+  const { rows } = await query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [normalized]);
+  return rows.length > 0;
 }
 
 function mapConversation(row) {
@@ -975,6 +982,117 @@ export async function setSiteLayout(siteId, layout) {
     JSON.stringify(nextContent),
   ]);
   return getSiteById(id);
+}
+
+/**
+ * Self-serve Get started signup. Creates the owner and sample site immediately.
+ * Generates owner password, saves hash in DB, returns plaintext once for email.
+ */
+export async function signupOwnerSampleSite({
+  name,
+  email,
+  websiteName,
+  businessType,
+  region = "usa",
+}) {
+  const ownerEmail = String(email || "").toLowerCase().trim();
+  const ownerName = String(name || "").trim();
+  const brandName = String(websiteName || "").trim() || ownerName || "My Business";
+  const resolvedType = resolveTemplateId(businessType || "other");
+  const resolvedRegion = String(region || "usa").trim() || "usa";
+
+  if (!ownerEmail) throw new Error("Email is required");
+  if (await emailAlreadyRegistered(ownerEmail)) {
+    const error = new Error("This email is already registered.");
+    error.code = "already_registered";
+    throw error;
+  }
+
+  const ownerPassword = generateOwnerPassword();
+  const passwordHash = await hashPassword(ownerPassword);
+  const resolvedLayout = "one-page";
+  const content = normalizeSiteContent(
+    createDefaultSiteContent({
+      brandName,
+      address: "",
+      layout: resolvedLayout,
+      template: resolvedType,
+      businessType: resolvedType,
+    }),
+  );
+
+  const baseSlug = slugify(brandName) || "business";
+  let slug = baseSlug;
+  let i = 1;
+  while (true) {
+    const slugCheck = await query(`SELECT id FROM sites WHERE slug = $1`, [slug]);
+    if (!slugCheck.rows.length) break;
+    slug = `${baseSlug}-${i++}`;
+  }
+
+  try {
+    return await withTransaction(async (client) => {
+      const taken = await client.query(`SELECT id FROM users WHERE email = $1 LIMIT 1`, [ownerEmail]);
+      if (taken.rows.length) {
+        const error = new Error("This email is already registered.");
+        error.code = "already_registered";
+        throw error;
+      }
+
+      const siteRes = await client.query(
+        `INSERT INTO sites (slug, conversation_id, owner_id, status, content)
+         VALUES ($1, NULL, NULL, 'draft', $2::jsonb)
+         RETURNING *`,
+        [slug, JSON.stringify(content)],
+      );
+      const site = mapSite(siteRes.rows[0]);
+
+      const userRes = await client.query(
+        `INSERT INTO users (email, name, role, site_id, password_hash, must_change_password, region)
+         VALUES ($1, $2, 'owner', $3, $4, true, $5)
+         RETURNING *`,
+        [ownerEmail, ownerName || brandName, site.id, passwordHash, resolvedRegion],
+      );
+      const ownerId = Number(userRes.rows[0].id);
+
+      await client.query(`UPDATE sites SET owner_id = $2, updated_at = now() WHERE id = $1`, [
+        site.id,
+        ownerId,
+      ]);
+
+      return {
+        siteId: site.id,
+        slug,
+        ownerId,
+        ownerEmail,
+        ownerName: ownerName || brandName,
+        ownerPassword,
+        layout: resolvedLayout,
+      };
+    });
+  } catch (error) {
+    if (error?.code === "23505") {
+      const duplicate = new Error("This email is already registered.");
+      duplicate.code = "already_registered";
+      throw duplicate;
+    }
+    throw error;
+  }
+}
+
+/** Undo a signup if the temporary-login email could not be sent. */
+export async function rollbackSignupDraft({ siteId, ownerId }) {
+  const sid = toInt(siteId);
+  const oid = toInt(ownerId);
+  if (oid != null) {
+    await query(`DELETE FROM users WHERE id = $1 AND role = 'owner'`, [oid]);
+  }
+  if (sid != null) {
+    await query(`UPDATE conversations SET site_id = NULL, updated_at = now() WHERE site_id = $1`, [
+      sid,
+    ]);
+    await query(`DELETE FROM sites WHERE id = $1`, [sid]);
+  }
 }
 
 /**

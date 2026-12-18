@@ -6,9 +6,7 @@ import {
   requireUser,
 } from "@/lib/auth";
 import {
-  createDraftFromConversation,
   createOwnerSite,
-  addMessage,
   deleteSite,
   getSiteById,
   listSites,
@@ -169,66 +167,10 @@ export async function POST(request) {
   const user = await requireUser(["admin"]);
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const conversationId = body.conversationId;
-  const brandName = String(body.brandName || "").trim();
-  const ownerEmail = String(body.ownerEmail || "").trim();
-  const ownerPassword = String(body.ownerPassword || "").trim();
-  const phone = String(body.phone || "").trim();
-  const address = String(body.address || "").trim();
-  // Local + niche drafts are one-page; admin can still switch layout later if needed
-  const layout = "one-page";
-  const template = body.template ? String(body.template).trim() : undefined;
-  const businessType = body.businessType ? String(body.businessType).trim() : undefined;
-
-  if (!conversationId || !brandName || !ownerEmail || !ownerPassword) {
-    return NextResponse.json(
-      { error: "conversationId, brandName, ownerEmail, and ownerPassword are required" },
-      { status: 400 },
-    );
-  }
-
-  try {
-    const draft = await createDraftFromConversation({
-      conversationId,
-      brandName,
-      ownerEmail,
-      ownerPassword,
-      phone,
-      address,
-      layout,
-      template,
-      businessType,
-    });
-
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const inviteBody = [
-      `Your first draft is ready.`,
-      ``,
-      `Login (required for preview and edit): ${appUrl}/login`,
-      `Email: ${draft.ownerEmail}`,
-      `Temporary password: ${draft.ownerPassword}`,
-      ``,
-      `On first login you’ll be asked to choose a new password.`,
-      ``,
-      `After that:`,
-      `• Preview: ${appUrl}/site/${draft.slug}`,
-      `• Edit: ${appUrl}/edit`,
-      ``,
-      `Your site is one page — Home, About, and other sections scroll together. The menu jumps to each section.`,
-      `Change text and photos yourself. Message us here if you want another navbar section or design/UI changes.`,
-    ].join("\n");
-
-    await addMessage({
-      conversationId,
-      sender: "admin",
-      body: inviteBody,
-      system: true,
-    });
-
-    return NextResponse.json({ draft });
-  } catch (error) {
-    return NextResponse.json({ error: error.message || "Failed to create draft" }, { status: 400 });
-  }
+  return NextResponse.json(
+    { error: "Sample sites are created when the owner signs up from Get started." },
+    { status: 403 },
+  );
 }
 
 export async function PUT(request) {

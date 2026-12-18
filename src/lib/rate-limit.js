@@ -143,6 +143,9 @@ export const rateLimiters = {
   
   // Contact forms: 3 requests per 5 minutes
   contact: rateLimit({ interval: 5 * 60 * 1000, limit: 3 }),
+
+  // Get started signup: 5 requests per 5 minutes
+  signup: rateLimit({ interval: 5 * 60 * 1000, limit: 5 }),
   
   // Checkout/payment: 10 requests per minute
   checkout: rateLimit({ interval: 60 * 1000, limit: 10 }),
