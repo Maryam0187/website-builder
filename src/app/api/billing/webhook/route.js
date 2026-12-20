@@ -7,6 +7,7 @@ import {
   startGracePeriod,
   clearGracePeriod,
 } from "@/lib/billing";
+import { recordPaidSubscriptionConversion } from "@/lib/ads-conversions";
 
 export const runtime = "nodejs";
 
@@ -82,9 +83,22 @@ export async function POST(request) {
         }
         break;
       }
+      case "invoice.paid": {
+        try {
+          await recordPaidSubscriptionConversion(event.data.object);
+        } catch (conversionError) {
+          console.error("Ads conversion record failed:", conversionError);
+        }
+        break;
+      }
       case "invoice.payment_succeeded": {
         // Invoice paid successfully - clear any grace period
         const invoice = event.data.object;
+        try {
+          await recordPaidSubscriptionConversion(invoice);
+        } catch (conversionError) {
+          console.error("Ads conversion record failed:", conversionError);
+        }
         if (invoice.customer_email || invoice.metadata?.userId) {
           const userId = invoice.metadata?.userId ? Number(invoice.metadata.userId) : null;
           if (userId) {

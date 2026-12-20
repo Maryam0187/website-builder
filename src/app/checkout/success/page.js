@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { reportPaidSubscriptionConversion } from "@/lib/google-ads-client";
 
 function SuccessContent() {
   const router = useRouter();
@@ -45,6 +46,10 @@ function SuccessContent() {
         }
 
         setResult(data);
+        reportPaidSubscriptionConversion({
+          paymentIntentId: paymentIntent || "",
+          subscriptionId: subscriptionId || "",
+        }).catch(() => {});
       } catch (err) {
         setError(err.message);
       } finally {

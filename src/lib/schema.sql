@@ -416,3 +416,22 @@ CREATE TABLE IF NOT EXISTS media (
 );
 
 CREATE INDEX IF NOT EXISTS media_user_created_idx ON media (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ads_conversions (
+  id                 BIGSERIAL PRIMARY KEY,
+  user_id            BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stripe_invoice_id  TEXT UNIQUE NOT NULL,
+  payment_intent_id  TEXT NULL,
+  subscription_id    TEXT NULL,
+  amount_paid        INT NOT NULL,
+  value              NUMERIC(12, 2) NOT NULL,
+  currency           TEXT NOT NULL,
+  billing_interval   TEXT NOT NULL DEFAULT 'monthly',
+  billing_reason     TEXT NOT NULL DEFAULT 'subscription_create',
+  sent_at            TIMESTAMPTZ NULL,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ads_conversions_user_id ON ads_conversions(user_id);
+CREATE INDEX IF NOT EXISTS idx_ads_conversions_payment_intent ON ads_conversions(payment_intent_id);
+CREATE INDEX IF NOT EXISTS idx_ads_conversions_subscription ON ads_conversions(subscription_id);

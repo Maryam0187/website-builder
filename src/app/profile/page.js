@@ -20,6 +20,7 @@ import BillingBusyOverlay from "@/components/billing/BillingBusyOverlay";
 import PaymentSuccessOverlay from "@/components/billing/PaymentSuccessOverlay";
 import SiteSwitcherGuide from "@/components/site/SiteSwitcherGuide";
 import PasswordField from "@/components/PasswordField";
+import { reportPaidSubscriptionConversion } from "@/lib/google-ads-client";
 
 const MAX_SITE_VERSIONS = 5;
 
@@ -182,6 +183,7 @@ export default function ProfilePage({ section } = {}) {
               router.replace(settingsPath("#media"));
               return;
             }
+            reportPaidSubscriptionConversion({ sessionId }).catch(() => {});
             const invoiceUrlWithPlan = syncData.slotPlanId && syncData.invoiceUrl
               ? `${syncData.invoiceUrl}?ref=profile`
               : syncData.invoiceUrl;
