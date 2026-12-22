@@ -61,22 +61,22 @@ const steps = [
     body: "Add your name, email, and website name. We create your sample site right away.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h8M8 12h8M8 17h5M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z" />
       </svg>
     ),
   },
   {
     title: "Check your email",
-    body: "We email a temporary login. Sign in with it, then choose your own password.",
+    body: "We send a temporary login to your inbox. Open that email for your sign-in details.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
       </svg>
     ),
   },
   {
     title: "Set your password",
-    body: "Log in with the temp password, choose your own, then open the editor.",
+    body: "Sign in with the temporary password, then choose your own to open the editor.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.75">
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -414,7 +414,7 @@ export default function HomePage() {
             Simple path for non-tech owners
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-7 text-blue-100 md:text-lg">
-            From signup to templates and editing — five clear steps in Phase 1.
+            Pick a business type, get your login by email, set your password, then edit your site.
           </p>
         </div>
 
